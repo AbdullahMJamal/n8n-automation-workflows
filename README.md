@@ -75,7 +75,7 @@ Built and import-tested on n8n 2.50. Each workflow's README has its setup and a 
 - `node scripts/validate.mjs` checks every workflow (structure, connections, empty credentials, error workflow, no secrets). GitHub Actions runs it on every push and pull request.
 
 ## Need one built for you?
-Need one built for you? I build custom n8n automations on Upwork: [My Upwork profile](https://www.upwork.com/freelancers/~013a5f0d83ce745ebe)
+I build custom n8n automations on Upwork: [My Upwork profile](https://www.upwork.com/freelancers/~013a5f0d83ce745ebe)
 
 ## License
 MIT. See [LICENSE](LICENSE).

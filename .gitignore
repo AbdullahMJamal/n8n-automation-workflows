@@ -3,3 +3,5 @@ node_modules/
 .n8n/
 .DS_Store
 *.log
+CLAUDE.md
+.claude/
