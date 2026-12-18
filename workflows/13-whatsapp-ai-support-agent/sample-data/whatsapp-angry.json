@@ -1,0 +1,8 @@
+{
+  "_note": "An upset customer asking for a person. Expected: handoff to Slack.",
+  "messaging_product": "whatsapp",
+  "metadata": { "display_phone_number": "15555550199", "phone_number_id": "PHONE_NUMBER_ID" },
+  "contacts": [{ "profile": { "name": "Alex Kim" }, "wa_id": "15555550101" }],
+  "messages": [{ "from": "15555550101", "id": "wamid.SAMPLE2", "timestamp": "1797500100", "type": "text", "text": { "body": "This is the third time my appointment was moved. I want to speak to a manager now." } }],
+  "field": "messages"
+}

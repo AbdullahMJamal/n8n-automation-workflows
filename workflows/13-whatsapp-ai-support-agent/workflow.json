@@ -1,0 +1,832 @@
+{
+  "name": "13 WhatsApp AI support agent",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 13 WhatsApp AI support agent\nAnswers WhatsApp messages from your FAQ, hands over to a person when needed, and logs every conversation.\n\n**24-hour rule:** WhatsApp only allows free-form replies within 24 hours of the customer's last message. Replies here are always inside that window. A person replying later needs an approved message template.\n\nErrors go to **05 Global error handler**.",
+        "height": 520,
+        "width": 400,
+        "color": 4
+      },
+      "id": "877c8163-2296-485c-a2a6-1bd5f890fbc2",
+      "name": "Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -460,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. Incoming message\nThe WhatsApp trigger also fires for delivery and read receipts, so only real customer messages continue. Non-text messages (voice notes, photos) get a polite \"please type your question\" reply.",
+        "height": 520,
+        "width": 760,
+        "color": 7
+      },
+      "id": "dafcfedd-c386-4019-a43a-90376375afd1",
+      "name": "Note 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Answer from the FAQ\nThe **FAQ** tab (Question, Answer) is loaded and given to the AI agent. Simple Memory (formerly Window Buffer Memory) is keyed by the customer's phone number, so each customer has their own conversation history.",
+        "height": 720,
+        "width": 760,
+        "color": 7
+      },
+      "id": "e45db908-233e-47db-a2a6-3ce7be6f6c7d",
+      "name": "Note 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        760,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 3. Reply or hand over, then log\nIf the customer asks for a person, is upset, or the agent is unsure, the team gets the conversation in Slack and the customer is told a team member will reply shortly. Every message is logged to the **Conversations** tab.",
+        "height": 720,
+        "width": 1000,
+        "color": 7
+      },
+      "id": "f41f73c8-cf9f-4a37-a9b5-e00b553b63a0",
+      "name": "Note 4",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1560,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "updates": [
+          "messages"
+        ],
+        "options": {}
+      },
+      "id": "737b52d6-9be3-4dad-a9d7-fc05a7997a71",
+      "name": "Incoming WhatsApp message",
+      "type": "n8n-nodes-base.whatsAppTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "132f2e9b-e69e-402b-a420-a46086f912f5"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "226c6898-dae4-4065-a066-51de10b592d1",
+              "leftValue": "={{ $json.messages ?? [] }}",
+              "operator": {
+                "type": "array",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {
+          "looseTypeValidation": true
+        }
+      },
+      "id": "fa616dc6-4e4e-46a0-a84b-0048c6c96a40",
+      "name": "Is it a customer message?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "7ae870d1-3fb8-4b32-a440-88fe8f1f3fe9",
+      "name": "Ignore delivery updates",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        220,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "5acb20c9-505a-4e75-ac73-399000984969",
+              "name": "phone",
+              "value": "={{ $json.messages[0].from }}",
+              "type": "string"
+            },
+            {
+              "id": "cd9a26f8-bac9-461b-a1df-c37c2d02054e",
+              "name": "name",
+              "value": "={{ $json.contacts?.[0]?.profile?.name ?? 'there' }}",
+              "type": "string"
+            },
+            {
+              "id": "2e36663d-cbd5-40ec-acce-0092cedd3e8b",
+              "name": "type",
+              "value": "={{ $json.messages[0].type }}",
+              "type": "string"
+            },
+            {
+              "id": "2a6747ba-89c4-44f0-ac6f-af1052b88ac1",
+              "name": "text",
+              "value": "={{ $json.messages[0].text?.body ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "8c661245-1d81-4d2a-a922-2254cb7e3ae3",
+              "name": "messageId",
+              "value": "={{ $json.messages[0].id }}",
+              "type": "string"
+            },
+            {
+              "id": "7ac4c283-2f86-41ed-ae94-4102fee1ccd1",
+              "name": "receivedAt",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c5bef692-6461-4307-a930-ced792b584e9",
+      "name": "Read message details",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "7e9f64d8-d5a3-4c49-ae62-68d7fb19b02d",
+              "leftValue": "={{ $json.type }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "text"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "beb3fa2b-5171-4280-adb7-4218c09f3cf2",
+      "name": "Is it a text message?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "={{ $env.WHATSAPP_PHONE_NUMBER_ID }}",
+        "recipientPhoneNumber": "={{ $('Read message details').item.json.phone }}",
+        "textBody": "=Thanks for your message! I can only read text right now. Please type your question and I'll help.",
+        "additionalFields": {}
+      },
+      "id": "ccd36f6b-ccaf-4e46-a912-1b0b5c574c56",
+      "name": "Ask for a text message",
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        560
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "FAQ"
+        },
+        "options": {}
+      },
+      "id": "09c1ac10-2e3b-4662-a289-70d0fd125de9",
+      "name": "Load FAQ from Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        880,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "faq",
+        "options": {}
+      },
+      "id": "f9dc5b4b-ca5c-46be-a42f-0208e9ce5110",
+      "name": "Combine FAQ",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        1080,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('Read message details').item.json.text }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "=You are the WhatsApp assistant for {{ $env.BUSINESS_NAME }}.\n\nAnswer ONLY from this FAQ:\n{{ $('Combine FAQ').item.json.faq.map(r => 'Q: ' + r.Question + '\\nA: ' + r.Answer).join('\\n\\n') }}\n\nRules:\n- Keep replies under 80 words, friendly and plain (no markdown).\n- Never invent prices, availability, medical or legal advice, or anything not in the FAQ.\n- Set handoff to true and pick a reason when:\n  - the customer asks for a person, a call back or a manager (asked_for_human)\n  - the customer is angry, upset or complaining (angry)\n  - the FAQ does not answer the question, or you are not sure (unsure)\n- When handoff is true, still write a short, kind reply (it will be replaced by a standard handoff message).\n- Use the conversation memory so follow-up questions make sense."
+        }
+      },
+      "id": "37d357ad-41a6-4a10-ac8b-7f409af078dc",
+      "name": "Answer with AI agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1300,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-5-mini",
+          "cachedResultName": "gpt-5-mini"
+        },
+        "options": {}
+      },
+      "id": "26a204a6-3ea2-4f9d-a922-83f61e9d7b3f",
+      "name": "OpenAI chat model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        1180,
+        540
+      ]
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Read message details').item.json.phone }}",
+        "contextWindowLength": 10
+      },
+      "id": "774705c4-2339-416b-a0da-e8e6b8f20bd4",
+      "name": "Remember this customer",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        1340,
+        540
+      ]
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"reply\": {\n      \"type\": \"string\",\n      \"description\": \"The WhatsApp reply to send. Short, friendly, plain text.\"\n    },\n    \"handoff\": {\n      \"type\": \"boolean\",\n      \"description\": \"true if a person should take over\"\n    },\n    \"handoffReason\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"none\",\n        \"asked_for_human\",\n        \"angry\",\n        \"unsure\"\n      ],\n      \"description\": \"Why a person should take over\"\n    }\n  },\n  \"required\": [\n    \"reply\",\n    \"handoff\",\n    \"handoffReason\"\n  ]\n}"
+      },
+      "id": "83105fb7-270a-4fab-ad46-4df7d503b1b7",
+      "name": "Parse reply and handoff",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1500,
+        540
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "933a02bb-76f8-469f-a285-7c2d11978de5",
+              "leftValue": "={{ $json.output.handoff }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "4df2f95e-ef06-4617-afde-8627aa83fe3f",
+      "name": "Needs a person?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Conversations"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Phone",
+              "lookupValue": "={{ $('Read message details').item.json.phone }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c5619cda-c7af-45b3-a94a-bc82e7502a46",
+      "name": "Find earlier messages",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1780,
+        160
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "history",
+        "options": {}
+      },
+      "id": "f1d69e52-205e-4e05-a0cf-f5d70029fd79",
+      "name": "Bundle the conversation",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        1980,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.SLACK_CHANNEL }}"
+        },
+        "text": "=:raising_hand: *WhatsApp handoff* ({{ $('Answer with AI agent').item.json.output.handoffReason }}) from *{{ $('Read message details').item.json.name }}* (+{{ $('Read message details').item.json.phone }})\n*Latest message:* {{ $('Read message details').item.json.text }}\n*Earlier messages:*\n{{ $json.history.filter(r => r['Customer Message']).slice(-10).map(r => '• ' + r['Customer Message'] + (r.Reply ? '  →  ' + r.Reply : '')).join('\\n') || '(none)' }}\nReply within 24 hours of their last message, or use an approved template.",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "71dbfc5b-a1a8-41b9-adff-d27fd21d2e46",
+      "name": "Alert team in Slack (handoff)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        2180,
+        160
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "={{ $env.WHATSAPP_PHONE_NUMBER_ID }}",
+        "recipientPhoneNumber": "={{ $('Read message details').item.json.phone }}",
+        "textBody": "=Thanks for your patience. A team member will reply shortly.",
+        "additionalFields": {}
+      },
+      "id": "72db0b40-96ba-4fee-a552-ec661fd5f356",
+      "name": "Tell customer a person will reply",
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        2400,
+        160
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "={{ $env.WHATSAPP_PHONE_NUMBER_ID }}",
+        "recipientPhoneNumber": "={{ $('Read message details').item.json.phone }}",
+        "textBody": "={{ $('Answer with AI agent').item.json.output.reply }}",
+        "additionalFields": {}
+      },
+      "id": "403c9e0f-7174-491f-ac67-249bace3a0dd",
+      "name": "Send AI reply",
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        1780,
+        420
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Conversations"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Time": "={{ $('Read message details').item.json.receivedAt }}",
+            "Phone": "={{ $('Read message details').item.json.phone }}",
+            "Name": "={{ $('Read message details').item.json.name }}",
+            "Message Type": "={{ $('Read message details').item.json.type }}",
+            "Customer Message": "={{ $('Read message details').item.json.text }}",
+            "Reply": "={{ !$('Answer with AI agent').isExecuted ? 'Asked for a text message' : ($('Answer with AI agent').item.json.output.handoff ? 'A team member will reply shortly.' : $('Answer with AI agent').item.json.output.reply) }}",
+            "Handoff": "={{ $('Answer with AI agent').isExecuted && $('Answer with AI agent').item.json.output.handoff ? 'yes' : 'no' }}",
+            "Handoff Reason": "={{ $('Answer with AI agent').isExecuted ? $('Answer with AI agent').item.json.output.handoffReason : 'none' }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Time",
+              "displayName": "Time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Phone",
+              "displayName": "Phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Message Type",
+              "displayName": "Message Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Customer Message",
+              "displayName": "Customer Message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Reply",
+              "displayName": "Reply",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Handoff",
+              "displayName": "Handoff",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Handoff Reason",
+              "displayName": "Handoff Reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "c707ce7c-2f4d-437e-ae99-2e4a0fd8c7c5",
+      "name": "Log conversation in Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2620,
+        420
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Incoming WhatsApp message": {
+      "main": [
+        [
+          {
+            "node": "Is it a customer message?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is it a customer message?": {
+      "main": [
+        [
+          {
+            "node": "Read message details",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ignore delivery updates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read message details": {
+      "main": [
+        [
+          {
+            "node": "Is it a text message?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is it a text message?": {
+      "main": [
+        [
+          {
+            "node": "Load FAQ from Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ask for a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load FAQ from Google Sheets": {
+      "main": [
+        [
+          {
+            "node": "Combine FAQ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Combine FAQ": {
+      "main": [
+        [
+          {
+            "node": "Answer with AI agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Answer with AI agent": {
+      "main": [
+        [
+          {
+            "node": "Needs a person?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs a person?": {
+      "main": [
+        [
+          {
+            "node": "Find earlier messages",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send AI reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find earlier messages": {
+      "main": [
+        [
+          {
+            "node": "Bundle the conversation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bundle the conversation": {
+      "main": [
+        [
+          {
+            "node": "Alert team in Slack (handoff)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert team in Slack (handoff)": {
+      "main": [
+        [
+          {
+            "node": "Tell customer a person will reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tell customer a person will reply": {
+      "main": [
+        [
+          {
+            "node": "Log conversation in Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send AI reply": {
+      "main": [
+        [
+          {
+            "node": "Log conversation in Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask for a text message": {
+      "main": [
+        [
+          {
+            "node": "Log conversation in Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI chat model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Answer with AI agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remember this customer": {
+      "ai_memory": [
+        [
+          {
+            "node": "Answer with AI agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse reply and handoff": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Answer with AI agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "pfErrorHandler05"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "id": "pfWhatsAppAgt013"
+}

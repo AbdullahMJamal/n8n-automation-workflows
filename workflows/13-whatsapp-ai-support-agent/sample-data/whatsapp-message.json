@@ -1,0 +1,8 @@
+{
+  "_note": "What the WhatsApp Trigger outputs for an incoming text message (trimmed). Fictional number and name.",
+  "messaging_product": "whatsapp",
+  "metadata": { "display_phone_number": "15555550199", "phone_number_id": "PHONE_NUMBER_ID" },
+  "contacts": [{ "profile": { "name": "Sam Lee" }, "wa_id": "15555550100" }],
+  "messages": [{ "from": "15555550100", "id": "wamid.SAMPLE1", "timestamp": "1797500000", "type": "text", "text": { "body": "Hi, what time do you open on Saturday?" } }],
+  "field": "messages"
+}

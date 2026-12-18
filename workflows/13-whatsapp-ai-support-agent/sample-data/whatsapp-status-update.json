@@ -1,0 +1,7 @@
+{
+  "_note": "A delivery receipt. Expected: ignored.",
+  "messaging_product": "whatsapp",
+  "metadata": { "display_phone_number": "15555550199", "phone_number_id": "PHONE_NUMBER_ID" },
+  "statuses": [{ "id": "wamid.SAMPLE1", "status": "delivered", "timestamp": "1797500005", "recipient_id": "15555550100" }],
+  "field": "messages"
+}
