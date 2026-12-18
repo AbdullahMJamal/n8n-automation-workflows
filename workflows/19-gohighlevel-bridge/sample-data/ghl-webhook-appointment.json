@@ -1,0 +1,12 @@
+{
+  "_note": "Trimmed example of the same payload when the GoHighLevel workflow trigger is 'Appointment booked'. Fictional data.",
+  "contact_id": "SAMPLEcontactID0002",
+  "first_name": "Jordan",
+  "last_name": "Park",
+  "email": "jordan@park-family-clinic.example.com",
+  "phone": "+15555550103",
+  "company_name": "Park Family Clinic",
+  "contact_source": "booking widget",
+  "location": { "id": "SAMPLElocationID001" },
+  "calendar": { "id": "sample-calendar-id", "title": "Discovery call", "startTime": "2026-12-21T15:00:00", "status": "booked" }
+}

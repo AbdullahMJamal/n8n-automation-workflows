@@ -1,0 +1,921 @@
+{
+  "name": "19 GoHighLevel bridge",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 19 GoHighLevel ↔ n8n bridge\nA GoHighLevel workflow sends new contacts or booked appointments here. n8n enriches the contact, scores it with AI, writes the score and summary back to GoHighLevel, creates or moves the opportunity, and alerts the owner for hot leads.\n\nAll GoHighLevel calls use the documented **API v2** (`services.leadconnectorhq.com`, header `Version: 2021-07-28`) via **HTTP Request**, because n8n's HighLevel node cannot set custom fields by ID or search opportunities by contact.\n\nErrors go to **05 Global error handler**.",
+        "height": 600,
+        "width": 400,
+        "color": 4
+      },
+      "id": "fe6e7a82-024a-49ce-a80f-f8eed1381a2b",
+      "name": "Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -460,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. Receive and validate\nThe webhook checks a secret header. Payloads without a contact ID, or with neither email nor phone, get a **400**. Valid ones get a **200 straight away** so GoHighLevel is never kept waiting, and the work continues in the background.",
+        "height": 560,
+        "width": 900,
+        "color": 7
+      },
+      "id": "efc4e692-bf03-4e58-a329-5f9eb68bb8c0",
+      "name": "Note 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Enrich and score\nThe website comes from the payload, or from the email domain if it is a business domain. Its text is read (continue on fail) and Claude writes a short summary, a 1 to 10 score and up to 3 tags.",
+        "height": 560,
+        "width": 900,
+        "color": 7
+      },
+      "id": "93dee162-7544-4048-ae54-27ecfa9601ce",
+      "name": "Note 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        900,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 3. Write back to GoHighLevel\nCustom fields are set by ID, tags are added (existing tags are kept), and the contact's opportunity is moved to the right stage, or created if there is none.",
+        "height": 560,
+        "width": 1100,
+        "color": 7
+      },
+      "id": "afd62438-b978-4f3c-ab6e-4149aede42b2",
+      "name": "Note 4",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1840,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 4. Hot lead alert\nScores at or above `HOT_LEAD_SCORE` text the owner (Twilio) and post to Slack.",
+        "height": 560,
+        "width": 680,
+        "color": 7
+      },
+      "id": "a100ac23-341c-41ef-a27a-328c918ae29d",
+      "name": "Note 5",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2980,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ghl-lead",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "53bcf66a-684f-4249-a5b7-60ff2639eaa0",
+      "name": "GoHighLevel webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        260
+      ],
+      "webhookId": "069e08f8-5817-49d3-ac15-ecef1136a2e4"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "866186b8-5e6e-49bd-a83a-fff37421ca2c",
+              "leftValue": "={{ $json.body.contact_id ?? '' }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "fee7c425-ae65-4135-a178-11af891ebe66",
+              "leftValue": "={{ ($json.body.email ?? '') + ($json.body.phone ?? '') }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {
+          "looseTypeValidation": true
+        }
+      },
+      "id": "8318e144-fe66-4dba-a07e-5b9f17599eb9",
+      "name": "Valid payload?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        220,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: false, error: 'contact_id and an email or phone are required' } }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "0e477dfe-90d3-4892-a88d-b8cad70e1aa0",
+      "name": "Reply 400 - invalid payload",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        220,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true } }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "85490d4d-34ff-4ae9-abcc-5c6cbaf32efe",
+      "name": "Reply 200 - accepted",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        440,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1cc475fd-ce9a-466a-a415-0e3089d57bc9",
+              "name": "contactId",
+              "value": "={{ $(\"GoHighLevel webhook\").item.json.body.contact_id }}",
+              "type": "string"
+            },
+            {
+              "id": "7f0bc374-cfcf-4767-a150-dea8fe49441a",
+              "name": "locationId",
+              "value": "={{ $(\"GoHighLevel webhook\").item.json.body.location?.id ?? $env.GHL_LOCATION_ID }}",
+              "type": "string"
+            },
+            {
+              "id": "b733f6f0-ed8b-4c4f-a729-328bd79ac1e2",
+              "name": "firstName",
+              "value": "={{ $('GoHighLevel webhook').item.json.body.first_name ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "7891ac4a-cda6-4ac8-ae55-3e1361b0d30f",
+              "name": "lastName",
+              "value": "={{ $('GoHighLevel webhook').item.json.body.last_name ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "d5d7d333-0500-40c6-a6ee-96f0a79d975d",
+              "name": "email",
+              "value": "={{ ($('GoHighLevel webhook').item.json.body.email ?? '').toLowerCase() }}",
+              "type": "string"
+            },
+            {
+              "id": "1c773867-5681-41a2-ac0d-cb9facabb39c",
+              "name": "phone",
+              "value": "={{ $('GoHighLevel webhook').item.json.body.phone ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "22d623a0-a936-4a98-a80f-c59b9bcaaaf5",
+              "name": "company",
+              "value": "={{ $('GoHighLevel webhook').item.json.body.company_name ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "0745d366-1f9c-45b5-a846-cc985dd95f9c",
+              "name": "event",
+              "value": "={{ $('GoHighLevel webhook').item.json.body.calendar ? 'appointment booked' : 'new contact' }}",
+              "type": "string"
+            },
+            {
+              "id": "432eb512-f75f-44df-a30d-b486a8361202",
+              "name": "appointment",
+              "value": "={{ $('GoHighLevel webhook').item.json.body.calendar?.startTime ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "4da0e4f3-6e52-4403-a84f-7ddf100f39f9",
+              "name": "source",
+              "value": "={{ $('GoHighLevel webhook').item.json.body.contact_source ?? $('GoHighLevel webhook').item.json.body.source ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "1e6f5fdf-ed72-4bf4-add9-e02282b4f539",
+              "name": "website",
+              "value": "={{ (() => { const w = ($('GoHighLevel webhook').item.json.body.website ?? '').trim(); if (w) return w.startsWith('http') ? w : 'https://' + w; const d = (($('GoHighLevel webhook').item.json.body.email ?? '').split('@')[1] ?? '').toLowerCase(); const free = ['gmail.com', 'googlemail.com', 'yahoo.com', 'outlook.com', 'hotmail.com', 'live.com', 'icloud.com', 'aol.com', 'proton.me', 'protonmail.com']; return d && !free.includes(d) ? 'https://' + d : ''; })() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1eda1841-712f-4f8f-a210-6ab6d6fb5ca8",
+      "name": "Read contact fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        660,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.website }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text",
+              "outputPropertyName": "html"
+            }
+          },
+          "timeout": 15000
+        }
+      },
+      "id": "b086f5f1-8772-4316-a073-fb4448a29e1e",
+      "name": "Fetch company website",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        260
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "extractHtmlContent",
+        "dataPropertyName": "html",
+        "extractionValues": {
+          "values": [
+            {
+              "key": "pageTitle",
+              "cssSelector": "title",
+              "returnValue": "text",
+              "returnArray": false
+            },
+            {
+              "key": "bodyText",
+              "cssSelector": "body",
+              "returnValue": "text",
+              "skipSelectors": "script, style, nav, footer, noscript, svg",
+              "returnArray": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "6e85d51e-c5e7-472b-a173-15a018d27fab",
+      "name": "Pull text from website",
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.3,
+      "position": [
+        1100,
+        260
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Event: {{ $('Read contact fields').item.json.event }} {{ $('Read contact fields').item.json.appointment }}\nName: {{ $('Read contact fields').item.json.firstName }} {{ $('Read contact fields').item.json.lastName }}\nEmail: {{ $('Read contact fields').item.json.email }}\nCompany: {{ $('Read contact fields').item.json.company }}\nSource: {{ $('Read contact fields').item.json.source }}\nWebsite: {{ $('Read contact fields').item.json.website }}\nWebsite title: {{ $json.pageTitle ?? 'not available' }}\nWebsite text (first 3,000 characters): {{ ($json.bodyText ?? 'not available').slice(0, 3000) }}",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "type": "SystemMessagePromptTemplate",
+              "message": "=You qualify leads for {{ $env.BUSINESS_NAME }}. Ideal customer: {{ $env.IDEAL_CUSTOMER_PROFILE }}.\nScore 1 (poor fit) to 10 (ideal) using only the information given. A booked appointment is a strong buying signal. Never invent facts about the company."
+            }
+          ]
+        }
+      },
+      "id": "91cd085b-c0f3-46ad-a05b-f6eb2822366e",
+      "name": "Summarise and score with Claude",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1360,
+        260
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "claude-sonnet-5-5",
+          "cachedResultName": "Claude Sonnet 5.5"
+        },
+        "options": {
+          "maxTokensToSample": 400,
+          "temperature": 0.2
+        }
+      },
+      "id": "2552fc0b-52f9-4552-ab05-fb622f88f2e0",
+      "name": "Claude chat model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        1300,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"score\": {\n      \"type\": \"integer\",\n      \"minimum\": 1,\n      \"maximum\": 10\n    },\n    \"summary\": {\n      \"type\": \"string\",\n      \"description\": \"Two or three sentences for the sales team\"\n    },\n    \"tags\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      },\n      \"description\": \"Up to 3 short lowercase tags, e.g. \\\"dental\\\", \\\"multi-location\\\"\"\n    }\n  },\n  \"required\": [\n    \"score\",\n    \"summary\",\n    \"tags\"\n  ]\n}"
+      },
+      "id": "298b703d-7c2a-4cc3-afdc-ff89965d6362",
+      "name": "Parse score",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1460,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "=https://services.leadconnectorhq.com/contacts/{{ $('Read contact fields').item.json.contactId }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ customFields: [ { id: $env.GHL_SCORE_FIELD_ID, field_value: String($('Summarise and score with Claude').item.json.output.score) }, { id: $env.GHL_SUMMARY_FIELD_ID, field_value: $('Summarise and score with Claude').item.json.output.summary } ] }) }}",
+        "options": {}
+      },
+      "id": "bc1fe31f-a75a-48a8-a22c-3394af06b93e",
+      "name": "Update GHL contact fields",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1620,
+        260
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://services.leadconnectorhq.com/contacts/{{ $('Read contact fields').item.json.contactId }}/tags",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ tags: ['ai-scored', 'ai-score-' + $('Summarise and score with Claude').item.json.output.score, ...$('Summarise and score with Claude').item.json.output.tags.slice(0, 3)] }) }}",
+        "options": {}
+      },
+      "id": "ebbd36ce-ab6c-4ffc-acae-4ae8ba1cce98",
+      "name": "Add tags in GHL",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1840,
+        260
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://services.leadconnectorhq.com/opportunities/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {},
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "location_id",
+              "value": "={{ $('Read contact fields').item.json.locationId }}"
+            },
+            {
+              "name": "contact_id",
+              "value": "={{ $('Read contact fields').item.json.contactId }}"
+            },
+            {
+              "name": "pipeline_id",
+              "value": "={{ $env.GHL_PIPELINE_ID }}"
+            }
+          ]
+        }
+      },
+      "id": "326b1ca6-1b02-4a65-ae92-85165db9fedc",
+      "name": "Find existing opportunity",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2060,
+        260
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "6b1c77d8-1620-47a0-a5bf-ff2fd1284b79",
+              "leftValue": "={{ $json.opportunities ?? [] }}",
+              "operator": {
+                "type": "array",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {
+          "looseTypeValidation": true
+        }
+      },
+      "id": "5dcd3766-524e-4a87-aca9-64bef0b7e253",
+      "name": "Opportunity exists?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2280,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "=https://services.leadconnectorhq.com/opportunities/{{ $json.opportunities[0].id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ pipelineStageId: ($('Summarise and score with Claude').item.json.output.score >= Number($env.HOT_LEAD_SCORE || 8) ? $env.GHL_HOT_STAGE_ID : $env.GHL_NEW_STAGE_ID) }) }}",
+        "options": {}
+      },
+      "id": "2fafbd33-0aae-41db-a3c9-647e8ea15790",
+      "name": "Move opportunity to stage",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2520,
+        160
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://services.leadconnectorhq.com/opportunities/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ pipelineId: $env.GHL_PIPELINE_ID, locationId: $('Read contact fields').item.json.locationId, contactId: $('Read contact fields').item.json.contactId, name: ([$('Read contact fields').item.json.firstName, $('Read contact fields').item.json.lastName].filter(Boolean).join(' ') || $('Read contact fields').item.json.email) + ($('Read contact fields').item.json.company ? ' - ' + $('Read contact fields').item.json.company : ''), pipelineStageId: ($('Summarise and score with Claude').item.json.output.score >= Number($env.HOT_LEAD_SCORE || 8) ? $env.GHL_HOT_STAGE_ID : $env.GHL_NEW_STAGE_ID), status: 'open' }) }}",
+        "options": {}
+      },
+      "id": "c49c5d59-ce60-4ece-ad2a-eac2b8d82224",
+      "name": "Create opportunity",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2520,
+        360
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "6bf7def5-389e-49f7-ab11-8bf41116e1e4",
+              "leftValue": "={{ $('Summarise and score with Claude').item.json.output.score }}",
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              },
+              "rightValue": "={{ Number($env.HOT_LEAD_SCORE || 8) }}"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {
+          "looseTypeValidation": true
+        }
+      },
+      "id": "5b91f116-382c-4579-a18d-66d730cf7649",
+      "name": "Hot lead?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2760,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "from": "={{ $env.TWILIO_FROM_NUMBER }}",
+        "to": "={{ $env.OWNER_PHONE }}",
+        "message": "=Hot lead ({{ $('Summarise and score with Claude').item.json.output.score }}/10): {{ $('Read contact fields').item.json.firstName }} {{ $('Read contact fields').item.json.lastName }} {{ $('Read contact fields').item.json.company ? 'from ' + $('Read contact fields').item.json.company : '' }} - {{ $('Read contact fields').item.json.event }}. Check GoHighLevel.",
+        "options": {}
+      },
+      "id": "521108c6-cdae-4605-ac1c-b40f87cae7aa",
+      "name": "Text the owner",
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [
+        3000,
+        160
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.SLACK_CHANNEL }}"
+        },
+        "text": "=:fire: *Hot GoHighLevel lead ({{ $('Summarise and score with Claude').item.json.output.score }}/10)*: {{ $('Read contact fields').item.json.firstName }} {{ $('Read contact fields').item.json.lastName }} {{ $('Read contact fields').item.json.company ? '(' + $('Read contact fields').item.json.company + ')' : '' }}\n*Event:* {{ $('Read contact fields').item.json.event }} {{ $('Read contact fields').item.json.appointment }}\n*Email:* {{ $('Read contact fields').item.json.email }}  *Phone:* {{ $('Read contact fields').item.json.phone }}\n*Summary:* {{ $('Summarise and score with Claude').item.json.output.summary }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "a433e514-5a69-4523-a4c2-5eae09868c2f",
+      "name": "Alert team in Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        3220,
+        160
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {},
+      "id": "4daff47d-a49a-4cc7-ab62-97a90bb4d8da",
+      "name": "Not a hot lead",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        3000,
+        380
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "GoHighLevel webhook": {
+      "main": [
+        [
+          {
+            "node": "Valid payload?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid payload?": {
+      "main": [
+        [
+          {
+            "node": "Reply 200 - accepted",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply 400 - invalid payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply 200 - accepted": {
+      "main": [
+        [
+          {
+            "node": "Read contact fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read contact fields": {
+      "main": [
+        [
+          {
+            "node": "Fetch company website",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch company website": {
+      "main": [
+        [
+          {
+            "node": "Pull text from website",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pull text from website": {
+      "main": [
+        [
+          {
+            "node": "Summarise and score with Claude",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarise and score with Claude": {
+      "main": [
+        [
+          {
+            "node": "Update GHL contact fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update GHL contact fields": {
+      "main": [
+        [
+          {
+            "node": "Add tags in GHL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add tags in GHL": {
+      "main": [
+        [
+          {
+            "node": "Find existing opportunity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find existing opportunity": {
+      "main": [
+        [
+          {
+            "node": "Opportunity exists?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Opportunity exists?": {
+      "main": [
+        [
+          {
+            "node": "Move opportunity to stage",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create opportunity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Move opportunity to stage": {
+      "main": [
+        [
+          {
+            "node": "Hot lead?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create opportunity": {
+      "main": [
+        [
+          {
+            "node": "Hot lead?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hot lead?": {
+      "main": [
+        [
+          {
+            "node": "Text the owner",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Not a hot lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Text the owner": {
+      "main": [
+        [
+          {
+            "node": "Alert team in Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude chat model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Summarise and score with Claude",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse score": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Summarise and score with Claude",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "pfErrorHandler05"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "id": "pfGhlBridge00019"
+}

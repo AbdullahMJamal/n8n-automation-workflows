@@ -1,0 +1,16 @@
+{
+  "_note": "Trimmed example of a GoHighLevel workflow 'Webhook' action payload for a new contact. Field names follow GoHighLevel's standard contact fields; check your own payload in the webhook node and adjust if needed. Fictional data.",
+  "contact_id": "SAMPLEcontactID0001",
+  "first_name": "Priya",
+  "last_name": "Shah",
+  "full_name": "Priya Shah",
+  "email": "priya@acme-dental.example.com",
+  "phone": "+15555550102",
+  "company_name": "Acme Dental",
+  "website": "example.com",
+  "tags": "website lead",
+  "contact_source": "website form",
+  "date_created": "2026-12-17T15:04:00.000Z",
+  "location": { "id": "SAMPLElocationID001", "name": "Acme Dental (sample sub-account)" },
+  "workflow": { "id": "sample-workflow-id", "name": "New lead to n8n" }
+}
