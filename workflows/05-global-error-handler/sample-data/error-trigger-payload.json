@@ -1,0 +1,12 @@
+{
+  "_note": "What the Error Trigger receives when another workflow fails (trimmed). Paste it as pinned data on the Error Trigger to test without breaking anything.",
+  "execution": {
+    "id": "231",
+    "url": "https://n8n.example.com/workflow/pfEnquiryReply01/executions/231",
+    "retryOf": null,
+    "error": { "message": "The resource you are requesting could not be found", "stack": "..." },
+    "lastNodeExecuted": "Send reply email",
+    "mode": "webhook"
+  },
+  "workflow": { "id": "pfEnquiryReply01", "name": "01 Website enquiry instant reply" }
+}

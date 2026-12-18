@@ -1,0 +1,205 @@
+{
+  "name": "05 Global error handler",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 05 Global error handler\nEvery other workflow in this portfolio sets **Settings → Error workflow** to this one.\n\nWhen any of them fails, n8n starts this workflow with details of the failure.\n\n*This workflow has no error workflow of its own, so a failure here cannot loop.*",
+        "height": 360,
+        "width": 380,
+        "color": 4
+      },
+      "id": "b84ad2f9-97ac-44c0-a5c7-8723988b0dc2",
+      "name": "Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -460,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. Catch and tidy the error\nThe Error Trigger receives the failed workflow, the last node that ran, the error message and a link to the execution. If the trigger itself failed there is no execution yet, so each field falls back to a safe default.",
+        "height": 360,
+        "width": 520,
+        "color": 7
+      },
+      "id": "7d57876e-08b9-4539-a8d2-9b6beed2f568",
+      "name": "Note 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Tell the team on two channels\nSlack and email run side by side. Each one is set to **continue on fail**, so if Slack is down the email still goes out (and the other way round). Both retry 3 times, 2 seconds apart.",
+        "height": 600,
+        "width": 420,
+        "color": 7
+      },
+      "id": "62089cd7-71cd-4e92-a9b3-c337015873f7",
+      "name": "Note 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        500,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "d5763581-69d3-4c74-a342-559371f7203c",
+      "name": "When any workflow fails",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c0dd3cc4-2415-4395-ab14-7783f2c6a225",
+              "name": "workflowName",
+              "value": "={{ $json.workflow?.name ?? 'Unknown workflow' }}",
+              "type": "string"
+            },
+            {
+              "id": "b7b59c03-e245-433e-a7d5-8d05441048b3",
+              "name": "failedNode",
+              "value": "={{ $json.execution?.lastNodeExecuted ?? $json.trigger?.error?.node?.name ?? 'Unknown node' }}",
+              "type": "string"
+            },
+            {
+              "id": "a5310132-1266-4f27-a9d9-50180d358a75",
+              "name": "errorMessage",
+              "value": "={{ $json.execution?.error?.message ?? $json.trigger?.error?.message ?? 'No error message was provided' }}",
+              "type": "string"
+            },
+            {
+              "id": "28382952-ef52-46f9-a67d-9422f50c6b73",
+              "name": "executionUrl",
+              "value": "={{ $json.execution?.url ?? 'No execution link (the trigger itself failed)' }}",
+              "type": "string"
+            },
+            {
+              "id": "f47741a0-0554-4db9-a7be-7576eeac93b5",
+              "name": "executionMode",
+              "value": "={{ $json.execution?.mode ?? 'trigger' }}",
+              "type": "string"
+            },
+            {
+              "id": "25da2ff2-6d9c-4ac6-ae25-96ec6eae7612",
+              "name": "failedAt",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e60c607f-1345-4834-a619-c0132eb7aab2",
+      "name": "Format error details",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.SLACK_ERROR_CHANNEL }}"
+        },
+        "text": "=:rotating_light: *Workflow failed:* {{ $json.workflowName }}\n*Failed node:* {{ $json.failedNode }}\n*Error:* {{ $json.errorMessage }}\n*Mode:* {{ $json.executionMode }}\n*When:* {{ $json.failedAt }}\n*Execution:* {{ $json.executionUrl }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "216e64dc-d0a4-4d1b-ad14-566f4ffe3394",
+      "name": "Post error alert to Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        580,
+        180
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $env.ALERT_FROM_EMAIL }}",
+        "toEmail": "={{ $env.ERROR_ALERT_EMAIL }}",
+        "subject": "=n8n error: {{ $json.workflowName }} failed at \"{{ $json.failedNode }}\"",
+        "emailFormat": "text",
+        "text": "=A workflow failed and needs a look.\n\nWorkflow: {{ $json.workflowName }}\nFailed node: {{ $json.failedNode }}\nError: {{ $json.errorMessage }}\nMode: {{ $json.executionMode }}\nWhen: {{ $json.failedAt }}\n\nOpen the execution: {{ $json.executionUrl }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "85358f64-1262-40d9-a276-c5472fb965af",
+      "name": "Email error report",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        580,
+        420
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When any workflow fails": {
+      "main": [
+        [
+          {
+            "node": "Format error details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format error details": {
+      "main": [
+        [
+          {
+            "node": "Post error alert to Slack",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Email error report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "id": "pfErrorHandler05"
+}
