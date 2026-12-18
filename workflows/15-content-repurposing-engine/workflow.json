@@ -1,0 +1,973 @@
+{
+  "name": "15 Content repurposing engine",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 15 Content repurposing engine\nOne YouTube video or audio recording becomes a blog post, a LinkedIn post, an X thread and a newsletter section, all in one Google Doc that is emailed to the person who asked.\n\nErrors go to **05 Global error handler**.",
+        "height": 440,
+        "width": 400,
+        "color": 4
+      },
+      "id": "420e3568-91eb-450f-a0d3-08e36fc7f95f",
+      "name": "Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -460,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. Request\nA simple n8n form asks for a name, email, and either a YouTube link or a Google Drive audio file ID.",
+        "height": 440,
+        "width": 700,
+        "color": 7
+      },
+      "id": "7045707c-a7a4-419e-a0ce-888c0fd406a4",
+      "name": "Note 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2a. YouTube transcript\nUses the official **YouTube Data API** by **HTTP Request** (n8n's YouTube node cannot download captions). YouTube only lets the channel that owns a video download its caption tracks, so connect the channel's Google account.",
+        "height": 340,
+        "width": 900,
+        "color": 7
+      },
+      "id": "03462f95-ee43-4a66-a4d6-bd87a5b3441d",
+      "name": "Note 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        700,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2b. Audio transcript\nThe audio file is downloaded from Drive and transcribed with OpenAI (Whisper). OpenAI accepts files up to 25 MB.",
+        "height": 300,
+        "width": 900,
+        "color": 7
+      },
+      "id": "534981cb-85e4-4d89-a1a0-b687857c9e0b",
+      "name": "Note 4",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        700,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 3. Four formats\nThe transcript (first 60,000 characters) goes to four Claude prompts, one per format, run side by side.",
+        "height": 1000,
+        "width": 460,
+        "color": 7
+      },
+      "id": "5e9b6092-0d11-4bd7-ab0d-494fbcaf21fb",
+      "name": "Note 5",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1640,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 4. One Google Doc, emailed\nThe four drafts are combined into one Google Doc in your folder, and the link is emailed to the requester.",
+        "height": 1000,
+        "width": 1020,
+        "color": 7
+      },
+      "id": "7e8ec887-2bb8-4187-aa4a-8a1434324e3e",
+      "name": "Note 6",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2140,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "formTitle": "Repurpose a video or recording",
+        "formDescription": "Paste a YouTube link from our channel, or the Google Drive file ID of an audio recording. You will get an email with a Google Doc of drafts.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Your name",
+              "fieldName": "name",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Your email",
+              "fieldName": "email",
+              "fieldType": "email",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "YouTube link",
+              "fieldName": "youtubeUrl",
+              "placeholder": "https://www.youtube.com/watch?v=..."
+            },
+            {
+              "fieldLabel": "Google Drive audio file ID",
+              "fieldName": "driveFileId"
+            }
+          ]
+        },
+        "responseMode": "onReceived",
+        "options": {
+          "respondWithOptions": {
+            "values": {
+              "formSubmittedText": "Thanks! You will get an email with your Google Doc of drafts in a few minutes."
+            }
+          }
+        }
+      },
+      "id": "87b5421a-6c89-495d-a9e1-bc19431ac577",
+      "name": "Repurposing request form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "a1ee8b82-9957-4e7a-a133-b7fe47ef5b4a"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "9edc72af-616a-4299-ae16-737bf6d02a9d",
+              "name": "name",
+              "value": "={{ $json.name }}",
+              "type": "string"
+            },
+            {
+              "id": "742b5950-5c49-432a-aeeb-b7b6e54df9bf",
+              "name": "email",
+              "value": "={{ $json.email }}",
+              "type": "string"
+            },
+            {
+              "id": "7b188e13-1b42-48a9-ab6a-19c4fd8bd001",
+              "name": "youtubeId",
+              "value": "={{ (($json.youtubeUrl ?? '').match(/(?:v=|youtu\\.be\\/|shorts\\/|embed\\/)([A-Za-z0-9_-]{11})/) ?? [])[1] ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "5958ed69-601d-4be4-a82a-150b5546f8b0",
+              "name": "driveFileId",
+              "value": "={{ ($json.driveFileId ?? '').trim() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c80a33c5-8c18-413c-a11d-a2dd499693b7",
+      "name": "Read the request",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "8bfa85da-cc85-464b-a238-727995eac244",
+                    "leftValue": "={{ $json.youtubeId }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "notEmpty",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "YouTube"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "7940a852-6bf7-4f83-aa13-0729bd5de4af",
+                    "leftValue": "={{ $json.driveFileId }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "notEmpty",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Audio"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "Nothing given"
+        }
+      },
+      "id": "f2972021-8983-4f35-a27c-a09a3f4b8fd6",
+      "name": "YouTube or audio?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "The form was submitted without a valid YouTube link or Drive file ID."
+      },
+      "id": "ecc67085-13bb-4b97-afd0-0591fddc64a2",
+      "name": "Stop - no video or audio given",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        660,
+        600
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://www.googleapis.com/youtube/v3/captions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "youTubeOAuth2Api",
+        "options": {},
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "part",
+              "value": "snippet"
+            },
+            {
+              "name": "videoId",
+              "value": "={{ $json.youtubeId }}"
+            }
+          ]
+        }
+      },
+      "id": "05056fdf-d7bd-44e3-aedb-5ca844329372",
+      "name": "List YouTube caption tracks",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        -100
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://www.googleapis.com/youtube/v3/captions/{{ ($json.items.find(i => i.snippet.trackKind !== 'asr') ?? $json.items[0]).id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "youTubeOAuth2Api",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text",
+              "outputPropertyName": "srt"
+            }
+          }
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "tfmt",
+              "value": "srt"
+            }
+          ]
+        }
+      },
+      "id": "095fa098-b6f1-42b6-a96f-994d4bafd4d3",
+      "name": "Download captions",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        980,
+        -100
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "76fe21c2-41dd-4fde-a379-95c376c8a614",
+              "name": "transcript",
+              "value": "={{ $json.srt.replace(/\\r/g, '').split('\\n').filter(line => line.trim() && !/^\\d+$/.test(line.trim()) && !line.includes('-->')).join(' ') }}",
+              "type": "string"
+            },
+            {
+              "id": "d4ac9287-a2df-45ba-ae73-f5fa971cad70",
+              "name": "source",
+              "value": "={{ 'https://www.youtube.com/watch?v=' + $('Read the request').item.json.youtubeId }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2655cc03-fbef-41f4-a3aa-2ffe1306c3d4",
+      "name": "Turn captions into plain text",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1200,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.driveFileId }}"
+        },
+        "options": {}
+      },
+      "id": "dee3499d-9c69-4b23-adcb-00b19953472c",
+      "name": "Download audio from Drive",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        760,
+        560
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "resource": "audio",
+        "operation": "transcribe",
+        "binaryPropertyName": "data",
+        "options": {}
+      },
+      "id": "18befcaf-c246-4b82-aca3-8c75064fe8ac",
+      "name": "Transcribe audio with OpenAI",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.3,
+      "position": [
+        980,
+        560
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b49ae838-59aa-4672-a036-6ed79f4b5d28",
+              "name": "transcript",
+              "value": "={{ $json.text }}",
+              "type": "string"
+            },
+            {
+              "id": "6e6fdbaa-08aa-490e-a17d-affeeecd6455",
+              "name": "source",
+              "value": "={{ 'Google Drive file ' + $('Read the request').item.json.driveFileId }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c08bf673-0040-40d9-ac64-13939178a5ae",
+      "name": "Use audio transcript",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1200,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c7a0131d-2476-4c63-a8cb-5cfa83fc7362",
+              "name": "transcript",
+              "value": "={{ $json.transcript.slice(0, 60000) }}",
+              "type": "string"
+            },
+            {
+              "id": "f0ad6b92-fe2b-4923-af1e-dd401ae05ce0",
+              "name": "source",
+              "value": "={{ $json.source }}",
+              "type": "string"
+            },
+            {
+              "id": "ae00273f-791e-4c11-af03-8214e6588d85",
+              "name": "requester",
+              "value": "={{ $('Read the request').item.json.name }}",
+              "type": "string"
+            },
+            {
+              "id": "bc353e13-a5b5-44a0-acf3-6938a047705b",
+              "name": "email",
+              "value": "={{ $('Read the request').item.json.email }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "34ed7b7e-7b1f-4bc1-a1a2-a2912f43e8e7",
+      "name": "Prepare transcript",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "claude-sonnet-5-5",
+          "cachedResultName": "Claude Sonnet 5.5"
+        },
+        "options": {
+          "maxTokensToSample": 3000,
+          "temperature": 0.6
+        }
+      },
+      "id": "3ad66a68-3c7e-4702-ada1-e39aa2c4f826",
+      "name": "Claude chat model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        1800,
+        740
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Source: {{ $json.source }}\n\nTranscript:\n{{ $json.transcript }}",
+        "messages": {
+          "messageValues": [
+            {
+              "type": "SystemMessagePromptTemplate",
+              "message": "=You repurpose spoken content for {{ $env.BUSINESS_NAME }}. From the transcript, write a blog post draft of 600 to 900 words with a title line, a short intro, 3 to 5 sections with plain-text subheadings, and a conclusion. Use only ideas that are in the transcript, keep the speaker's meaning, and write in plain text (no markdown symbols)."
+            }
+          ]
+        }
+      },
+      "id": "ec241594-de38-4db1-af1b-b88d8f2e1a52",
+      "name": "Write blog post draft",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1800,
+        -160
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Source: {{ $json.source }}\n\nTranscript:\n{{ $json.transcript }}",
+        "messages": {
+          "messageValues": [
+            {
+              "type": "SystemMessagePromptTemplate",
+              "message": "=You repurpose spoken content for {{ $env.BUSINESS_NAME }}. From the transcript, write a LinkedIn post of 120 to 200 words: a strong first line, short paragraphs, one takeaway, and a question at the end. No more than 3 hashtags. Use only ideas that are in the transcript, keep the speaker's meaning, and write in plain text (no markdown symbols)."
+            }
+          ]
+        }
+      },
+      "id": "1ee3bdb6-2e79-4ba9-a92b-af75ac0eed96",
+      "name": "Write LinkedIn post",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1800,
+        40
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Source: {{ $json.source }}\n\nTranscript:\n{{ $json.transcript }}",
+        "messages": {
+          "messageValues": [
+            {
+              "type": "SystemMessagePromptTemplate",
+              "message": "=You repurpose spoken content for {{ $env.BUSINESS_NAME }}. From the transcript, write an X (Twitter) thread of 5 to 8 posts, each under 270 characters, numbered 1/, 2/ and so on, one post per line. Use only ideas that are in the transcript, keep the speaker's meaning, and write in plain text (no markdown symbols)."
+            }
+          ]
+        }
+      },
+      "id": "a2cb9a26-4576-4d7c-aede-6623d5a7ea1a",
+      "name": "Write X thread",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1800,
+        240
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Source: {{ $json.source }}\n\nTranscript:\n{{ $json.transcript }}",
+        "messages": {
+          "messageValues": [
+            {
+              "type": "SystemMessagePromptTemplate",
+              "message": "=You repurpose spoken content for {{ $env.BUSINESS_NAME }}. From the transcript, write a newsletter section of 150 to 250 words with a heading, a friendly summary of the key ideas and one clear call to action. Use only ideas that are in the transcript, keep the speaker's meaning, and write in plain text (no markdown symbols)."
+            }
+          ]
+        }
+      },
+      "id": "7ed8d228-1644-4cb1-aab6-3fa19e18799b",
+      "name": "Write newsletter section",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1800,
+        440
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "numberInputs": 4
+      },
+      "id": "55333be0-e50a-466c-a61f-decf061f5160",
+      "name": "Wait for all four drafts",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.3,
+      "position": [
+        2100,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "91adbf39-cc9a-4e08-a2c4-893e30422b6d",
+              "name": "title",
+              "value": "={{ 'Repurposed content - ' + $('Prepare transcript').first().json.source + ' - ' + $now.toFormat('yyyy-MM-dd') }}",
+              "type": "string"
+            },
+            {
+              "id": "4dfaca22-65d3-4fc5-a1d8-241c05ead796",
+              "name": "body",
+              "value": "={{ 'Source: ' + $('Prepare transcript').first().json.source + '\\n\\n' + '=== BLOG POST DRAFT ===\\n\\n' + $('Write blog post draft').first().json.text + '\\n\\n' + '=== LINKEDIN POST ===\\n\\n' + $('Write LinkedIn post').first().json.text + '\\n\\n' + '=== X THREAD ===\\n\\n' + $('Write X thread').first().json.text + '\\n\\n' + '=== NEWSLETTER SECTION ===\\n\\n' + $('Write newsletter section').first().json.text + '\\n' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d67ff74e-1ed8-4b38-ae23-1ccd538ea23f",
+      "name": "Assemble the document",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2320,
+        300
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "folderId": "={{ $env.REPURPOSE_DOCS_FOLDER_ID }}",
+        "title": "={{ $json.title }}"
+      },
+      "id": "57be9298-e68d-41fb-a25a-81e61cf0bb18",
+      "name": "Create Google Doc",
+      "type": "n8n-nodes-base.googleDocs",
+      "typeVersion": 2,
+      "position": [
+        2540,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentURL": "={{ $json.id }}",
+        "actionsUi": {
+          "actionFields": [
+            {
+              "object": "text",
+              "action": "insert",
+              "locationChoice": "endOfSegmentLocation",
+              "text": "={{ $('Assemble the document').item.json.body }}"
+            }
+          ]
+        }
+      },
+      "id": "e9efc1cf-38c0-4689-adf9-2f771a2e19f9",
+      "name": "Write drafts into the doc",
+      "type": "n8n-nodes-base.googleDocs",
+      "typeVersion": 2,
+      "position": [
+        2760,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Prepare transcript').first().json.email }}",
+        "subject": "=Your repurposed content is ready",
+        "emailType": "text",
+        "message": "=Hi {{ $('Prepare transcript').first().json.requester }},\n\nYour blog post, LinkedIn post, X thread and newsletter section are ready to review:\nhttps://docs.google.com/document/d/{{ $('Create Google Doc').item.json.id }}/edit\n\nThey are drafts, so please check facts and tone before publishing.\n\nThe {{ $env.BUSINESS_NAME }} team",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "ccea52c7-5f85-4ef6-a32b-7a8c233b01f5",
+      "name": "Email the doc link",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        2980,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Repurposing request form": {
+      "main": [
+        [
+          {
+            "node": "Read the request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the request": {
+      "main": [
+        [
+          {
+            "node": "YouTube or audio?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "YouTube or audio?": {
+      "main": [
+        [
+          {
+            "node": "List YouTube caption tracks",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Download audio from Drive",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop - no video or audio given",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List YouTube caption tracks": {
+      "main": [
+        [
+          {
+            "node": "Download captions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download captions": {
+      "main": [
+        [
+          {
+            "node": "Turn captions into plain text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Turn captions into plain text": {
+      "main": [
+        [
+          {
+            "node": "Prepare transcript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download audio from Drive": {
+      "main": [
+        [
+          {
+            "node": "Transcribe audio with OpenAI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transcribe audio with OpenAI": {
+      "main": [
+        [
+          {
+            "node": "Use audio transcript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Use audio transcript": {
+      "main": [
+        [
+          {
+            "node": "Prepare transcript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare transcript": {
+      "main": [
+        [
+          {
+            "node": "Write blog post draft",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Write LinkedIn post",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Write X thread",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Write newsletter section",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write blog post draft": {
+      "main": [
+        [
+          {
+            "node": "Wait for all four drafts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude chat model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Write blog post draft",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Write LinkedIn post",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Write X thread",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Write newsletter section",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write LinkedIn post": {
+      "main": [
+        [
+          {
+            "node": "Wait for all four drafts",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Write X thread": {
+      "main": [
+        [
+          {
+            "node": "Wait for all four drafts",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Write newsletter section": {
+      "main": [
+        [
+          {
+            "node": "Wait for all four drafts",
+            "type": "main",
+            "index": 3
+          }
+        ]
+      ]
+    },
+    "Wait for all four drafts": {
+      "main": [
+        [
+          {
+            "node": "Assemble the document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assemble the document": {
+      "main": [
+        [
+          {
+            "node": "Create Google Doc",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Google Doc": {
+      "main": [
+        [
+          {
+            "node": "Write drafts into the doc",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write drafts into the doc": {
+      "main": [
+        [
+          {
+            "node": "Email the doc link",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "pfErrorHandler05"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "id": "pfRepurpose00015"
+}
