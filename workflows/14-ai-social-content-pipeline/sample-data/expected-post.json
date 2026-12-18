@@ -1,0 +1,9 @@
+{
+  "_note": "Shape of the Claude output for IDEA-002. Wording varies.",
+  "output": {
+    "caption": "Skipping a check-up can feel like saving time. In reality, small problems caught early are quicker and simpler to fix. Book your next visit before the new year.",
+    "hashtags": ["#DentalHealth", "#CheckUp", "#HealthyHabits", "#SmileCare"],
+    "imagePrompt": "A bright, modern dental clinic reception with soft natural light, a calendar on the desk, plants, plenty of empty space, photo style, no text, no logos, no people",
+    "altText": "A bright, calm dental clinic reception desk with a calendar"
+  }
+}

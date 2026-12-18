@@ -1,0 +1,1108 @@
+{
+  "name": "14 AI social content pipeline",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 14 AI social content pipeline\nEvery day, the next idea from the content calendar becomes a caption, hashtags and an on-brand image. A person approves it in Slack. **Nothing is posted without approval.**\n\nErrors go to **05 Global error handler**.",
+        "height": 440,
+        "width": 400,
+        "color": 4
+      },
+      "id": "fbe2617b-5c39-4b0a-aae4-0394a146c8e4",
+      "name": "Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -460,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. Next idea + brand voice\nThe first row of **Content Calendar** with Status `idea` is picked. The brand rules live in the **Brand voice rules** node so they are easy to edit.",
+        "height": 440,
+        "width": 660,
+        "color": 7
+      },
+      "id": "60b8eab6-9b71-460d-a190-c860246190e0",
+      "name": "Note 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Write and design\nClaude writes the caption, hashtags and an image prompt. The image is made with the OpenAI Images API by **HTTP Request**, because n8n's OpenAI node only returns PNG and Instagram needs JPEG. It is saved to Google Drive and shared by link so Instagram can fetch it.",
+        "height": 640,
+        "width": 1360,
+        "color": 7
+      },
+      "id": "e0694151-16b7-477c-add5-e013693dbd63",
+      "name": "Note 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        660,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 3. Human approval\nSlack shows the post with **Approve and post** / **Reject** buttons and waits up to 48 hours. Rejected or timed-out posts are marked `rejected`.",
+        "height": 640,
+        "width": 460,
+        "color": 7
+      },
+      "id": "fdbd19b1-e49f-40c6-aa1a-fb50771ebab4",
+      "name": "Note 4",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2060,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 4. Post and record\nInstagram has no n8n node, so posting uses the Instagram Graph API via **HTTP Request** (create container → publish → get link). LinkedIn uses the built-in node. The row is updated after each platform so nothing is double-posted.",
+        "height": 640,
+        "width": 1580,
+        "color": 7
+      },
+      "id": "2d1b815a-0736-48c5-afa6-e9276464786f",
+      "name": "Note 5",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2560,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "6f78f13e-93c6-499d-a2c1-5767b66b1c6d",
+      "name": "Every day at 09:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Content Calendar"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Status",
+              "lookupValue": "idea"
+            }
+          ]
+        },
+        "options": {
+          "returnFirstMatch": true
+        }
+      },
+      "id": "cd26bd64-c533-4a22-ac54-ce3d7e6f53d3",
+      "name": "Get next idea from calendar",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        220,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "15a7941e-3030-4f38-a43d-5497d2e38fe4",
+              "name": "brandName",
+              "value": "={{ $env.BUSINESS_NAME }}",
+              "type": "string"
+            },
+            {
+              "id": "84f47d51-bfbe-48b4-ab40-1f351229d933",
+              "name": "voice",
+              "value": "Warm, clear and practical. Short sentences. Speak to the reader as \"you\". Confident but never pushy.",
+              "type": "string"
+            },
+            {
+              "id": "a00c8153-9f86-413c-a235-817b8ce6dc6d",
+              "name": "rules",
+              "value": "No prices or promises of results. No medical, legal or financial advice. At most one emoji. 3 to 5 hashtags, mixing broad and niche. End with a gentle call to action.",
+              "type": "string"
+            },
+            {
+              "id": "90291914-1e57-4a9b-ac0a-28a74ab94bbc",
+              "name": "imageStyle",
+              "value": "Clean, bright, modern photo-style image with soft natural light and plenty of empty space. No text, no logos, no real people's faces.",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "b71dc0f1-136f-40f8-a788-12d8f81119b4",
+      "name": "Brand voice rules",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Write one social media post for this idea.\n\nIdea: {{ $json.Idea }}\nNotes: {{ $json.Notes ?? '' }}\nPlatforms: Instagram and LinkedIn",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "type": "SystemMessagePromptTemplate",
+              "message": "=You write social posts for {{ $json.brandName }}.\nVoice: {{ $json.voice }}\nRules: {{ $json.rules }}\nImage style for the image prompt: {{ $json.imageStyle }}"
+            }
+          ]
+        }
+      },
+      "id": "658fb8a0-9228-410a-ae7a-9585bc48974d",
+      "name": "Write caption with Claude",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        700,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "claude-sonnet-5-5",
+          "cachedResultName": "Claude Sonnet 5.5"
+        },
+        "options": {
+          "maxTokensToSample": 800,
+          "temperature": 0.7
+        }
+      },
+      "id": "f09c626e-af52-4a53-a250-50ca2c197dfb",
+      "name": "Claude chat model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        640,
+        540
+      ]
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"caption\": {\n      \"type\": \"string\",\n      \"description\": \"Post caption without hashtags\"\n    },\n    \"hashtags\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      },\n      \"description\": \"Hashtags including the # sign\"\n    },\n    \"imagePrompt\": {\n      \"type\": \"string\",\n      \"description\": \"A detailed prompt for an image generator. No text in the image, no logos, no real people.\"\n    },\n    \"altText\": {\n      \"type\": \"string\",\n      \"description\": \"Short image description for accessibility\"\n    }\n  },\n  \"required\": [\n    \"caption\",\n    \"hashtags\",\n    \"imagePrompt\",\n    \"altText\"\n  ]\n}"
+      },
+      "id": "463dc66f-2b2b-4ac7-aae2-3592de0307cd",
+      "name": "Parse post",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        800,
+        540
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/images/generations",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'gpt-image-2', prompt: $json.output.imagePrompt, size: '1024x1024', quality: 'medium', output_format: 'jpeg' }) }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "8b29c359-dca7-4350-a95d-a445c49bed9f",
+      "name": "Generate image with OpenAI",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "operation": "toBinary",
+        "sourceProperty": "data[0].b64_json",
+        "binaryPropertyName": "data",
+        "options": {
+          "fileName": "={{ 'post-' + $('Get next idea from calendar').item.json['Idea ID'] + '.jpg' }}",
+          "mimeType": "image/jpeg"
+        }
+      },
+      "id": "a6b51f86-adc0-43ea-a3ec-bb99ec8af66d",
+      "name": "Turn image into a file",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.2,
+      "position": [
+        1180,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "name": "={{ 'post-' + $('Get next idea from calendar').item.json['Idea ID'] + '-' + $now.toFormat('yyyy-MM-dd') + '.jpg' }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.SOCIAL_IMAGE_FOLDER_ID }}"
+        },
+        "options": {}
+      },
+      "id": "cb6718ca-b3fc-4dce-a0e9-d72b04af8f58",
+      "name": "Save image to Google Drive",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1400,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "operation": "share",
+        "fileId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.id }}"
+        },
+        "permissionsUi": {
+          "permissionsValues": {
+            "role": "reader",
+            "type": "anyone"
+          }
+        },
+        "options": {}
+      },
+      "id": "a8f85dbd-ab8b-42e6-a406-4317d57c2c56",
+      "name": "Share image by link",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1620,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Content Calendar"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Idea ID": "={{ $('Get next idea from calendar').item.json['Idea ID'] }}",
+            "Status": "awaiting approval",
+            "Caption": "={{ $('Write caption with Claude').item.json.output.caption }}",
+            "Hashtags": "={{ $('Write caption with Claude').item.json.output.hashtags.join(' ') }}",
+            "Image Prompt": "={{ $('Write caption with Claude').item.json.output.imagePrompt }}",
+            "Image Link": "={{ 'https://drive.google.com/file/d/' + $('Save image to Google Drive').item.json.id + '/view' }}"
+          },
+          "matchingColumns": [
+            "Idea ID"
+          ],
+          "schema": [
+            {
+              "id": "Idea ID",
+              "displayName": "Idea ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Caption",
+              "displayName": "Caption",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Hashtags",
+              "displayName": "Hashtags",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Image Prompt",
+              "displayName": "Image Prompt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Image Link",
+              "displayName": "Image Link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "ab9fcaf3-d642-4ad2-ab1a-00165223505b",
+      "name": "Mark idea awaiting approval",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1840,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.SLACK_APPROVAL_CHANNEL }}"
+        },
+        "message": "={{ '*New post ready for approval* (idea ' + $('Get next idea from calendar').item.json['Idea ID'] + ': ' + $('Get next idea from calendar').item.json.Idea + ')\\n\\n' + $('Write caption with Claude').item.json.output.caption + '\\n\\n' + $('Write caption with Claude').item.json.output.hashtags.join(' ') + '\\n\\nImage: https://drive.google.com/file/d/' + $('Save image to Google Drive').item.json.id + '/view' }}",
+        "responseType": "approval",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "Approve and post",
+            "disapproveLabel": "Reject"
+          }
+        },
+        "options": {
+          "limitWaitTime": {
+            "values": {
+              "limitType": "afterTimeInterval",
+              "resumeAmount": 48,
+              "resumeUnit": "hours"
+            }
+          }
+        }
+      },
+      "id": "a6c2dd0b-4d38-4507-a705-fabf5bf38543",
+      "name": "Ask for approval in Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        2100,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "webhookId": "d381a590-225a-4935-a463-d045e4a18ec4"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "8f4e3eae-4b5e-4a0e-aab0-c831c57b4793",
+              "leftValue": "={{ $json.data?.approved ?? false }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {
+          "looseTypeValidation": true
+        }
+      },
+      "id": "cbdf595c-daa1-4e68-a8a1-ebc74e128344",
+      "name": "Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2320,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Content Calendar"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Idea ID": "={{ $('Get next idea from calendar').item.json['Idea ID'] }}",
+            "Status": "rejected"
+          },
+          "matchingColumns": [
+            "Idea ID"
+          ],
+          "schema": [
+            {
+              "id": "Idea ID",
+              "displayName": "Idea ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "417c47fa-a687-4b38-a7ef-239511bf29df",
+      "name": "Mark idea rejected",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2320,
+        520
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/{{ $env.META_GRAPH_API_VERSION }}/{{ $env.INSTAGRAM_ACCOUNT_ID }}/media",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ image_url: 'https://drive.google.com/uc?export=download&id=' + $('Save image to Google Drive').item.json.id, caption: $('Write caption with Claude').item.json.output.caption + '\\n\\n' + $('Write caption with Claude').item.json.output.hashtags.join(' '), alt_text: $('Write caption with Claude').item.json.output.altText }) }}",
+        "options": {}
+      },
+      "id": "4c249367-0678-4efe-a9e4-3c9e0234060f",
+      "name": "Create Instagram media container",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2600,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "amount": 20,
+        "unit": "seconds"
+      },
+      "id": "36632614-ae04-4d7a-a1bd-25bded13bace",
+      "name": "Give Instagram time to process",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2820,
+        300
+      ],
+      "webhookId": "a506507e-50e4-4b86-aafd-492e1ba0217f"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/{{ $env.META_GRAPH_API_VERSION }}/{{ $env.INSTAGRAM_ACCOUNT_ID }}/media_publish",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ creation_id: $('Create Instagram media container').item.json.id }) }}",
+        "options": {}
+      },
+      "id": "05d0f1e7-7c23-43de-aa17-dc572e8587da",
+      "name": "Publish to Instagram",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3040,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://graph.facebook.com/{{ $env.META_GRAPH_API_VERSION }}/{{ $json.id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "permalink"
+            }
+          ]
+        }
+      },
+      "id": "0c453a27-aed2-4de2-a989-2e5291cedabb",
+      "name": "Get Instagram post link",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3260,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Content Calendar"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Idea ID": "={{ $('Get next idea from calendar').item.json['Idea ID'] }}",
+            "Status": "posted to Instagram",
+            "Instagram URL": "={{ $json.permalink }}"
+          },
+          "matchingColumns": [
+            "Idea ID"
+          ],
+          "schema": [
+            {
+              "id": "Idea ID",
+              "displayName": "Idea ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Instagram URL",
+              "displayName": "Instagram URL",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "d58ecd34-5076-4575-a102-80a41cc0d7f9",
+      "name": "Save Instagram link",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        3480,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Save image to Google Drive').item.json.id }}"
+        },
+        "options": {}
+      },
+      "id": "e755443a-cde2-4f40-ab53-712a54e74d75",
+      "name": "Download image for LinkedIn",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        3700,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "postAs": "organization",
+        "organization": "={{ $env.LINKEDIN_ORGANIZATION_ID }}",
+        "text": "={{ $('Write caption with Claude').item.json.output.caption + '\\n\\n' + $('Write caption with Claude').item.json.output.hashtags.join(' ') }}",
+        "shareMediaCategory": "IMAGE",
+        "binaryPropertyName": "data",
+        "additionalFields": {
+          "title": "={{ $('Get next idea from calendar').item.json.Idea }}"
+        }
+      },
+      "id": "36f12175-6c07-48d0-a90f-33fedfd86b58",
+      "name": "Post to LinkedIn",
+      "type": "n8n-nodes-base.linkedIn",
+      "typeVersion": 1,
+      "position": [
+        3920,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Content Calendar"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Idea ID": "={{ $('Get next idea from calendar').item.json['Idea ID'] }}",
+            "Status": "posted",
+            "LinkedIn URL": "={{ 'https://www.linkedin.com/feed/update/' + $json.urn }}",
+            "Posted At": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "Idea ID"
+          ],
+          "schema": [
+            {
+              "id": "Idea ID",
+              "displayName": "Idea ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "LinkedIn URL",
+              "displayName": "LinkedIn URL",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Posted At",
+              "displayName": "Posted At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "d8094b7f-b433-499b-a412-bd0b79950e73",
+      "name": "Mark idea as posted",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        4140,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Every day at 09:00": {
+      "main": [
+        [
+          {
+            "node": "Get next idea from calendar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get next idea from calendar": {
+      "main": [
+        [
+          {
+            "node": "Brand voice rules",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Brand voice rules": {
+      "main": [
+        [
+          {
+            "node": "Write caption with Claude",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write caption with Claude": {
+      "main": [
+        [
+          {
+            "node": "Generate image with OpenAI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate image with OpenAI": {
+      "main": [
+        [
+          {
+            "node": "Turn image into a file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Turn image into a file": {
+      "main": [
+        [
+          {
+            "node": "Save image to Google Drive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save image to Google Drive": {
+      "main": [
+        [
+          {
+            "node": "Share image by link",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Share image by link": {
+      "main": [
+        [
+          {
+            "node": "Mark idea awaiting approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark idea awaiting approval": {
+      "main": [
+        [
+          {
+            "node": "Ask for approval in Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask for approval in Slack": {
+      "main": [
+        [
+          {
+            "node": "Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved?": {
+      "main": [
+        [
+          {
+            "node": "Create Instagram media container",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark idea rejected",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Instagram media container": {
+      "main": [
+        [
+          {
+            "node": "Give Instagram time to process",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Give Instagram time to process": {
+      "main": [
+        [
+          {
+            "node": "Publish to Instagram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Publish to Instagram": {
+      "main": [
+        [
+          {
+            "node": "Get Instagram post link",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Instagram post link": {
+      "main": [
+        [
+          {
+            "node": "Save Instagram link",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Instagram link": {
+      "main": [
+        [
+          {
+            "node": "Download image for LinkedIn",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download image for LinkedIn": {
+      "main": [
+        [
+          {
+            "node": "Post to LinkedIn",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post to LinkedIn": {
+      "main": [
+        [
+          {
+            "node": "Mark idea as posted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude chat model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Write caption with Claude",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse post": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Write caption with Claude",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "pfErrorHandler05"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "id": "pfSocialPipe0014"
+}
