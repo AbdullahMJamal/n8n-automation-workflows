@@ -1,0 +1,804 @@
+{
+  "name": "08 Voice receptionist tools backend",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 08 Voice receptionist tools backend\nThe server URL for a Vapi voice assistant's tools. Vapi sends a `tool-calls` message; each call is routed by tool name, run, and answered in the format Vapi expects:\n`{\"results\":[{\"toolCallId\":\"…\",\"result\":\"…\"}]}`\n\nErrors go to **05 Global error handler**.",
+        "height": 460,
+        "width": 400,
+        "color": 4
+      },
+      "id": "3b916fb3-f76f-4ca0-ad48-b98449d236b5",
+      "name": "Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -460,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. Receive and split\nThe webhook checks Vapi's secret header (Header Auth credential). Anything that is not a `tool-calls` message gets an empty reply. Each tool call in `message.toolCallList` becomes its own item.",
+        "height": 460,
+        "width": 760,
+        "color": 7
+      },
+      "id": "39877b1b-6afd-4c0b-a39d-a70c70de5f25",
+      "name": "Note 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Run the right tool\n- **check_availability** → Google Calendar free/busy\n- **book_appointment** → Google Calendar event\n- **send_confirmation** → Twilio SMS\n- **log_call** → Google Sheets **Call Log** tab\n- anything else → error result\n\nEach action retries 3 times. If it still fails, its error output turns the failure into an `error` string the assistant can say out loud.",
+        "height": 1180,
+        "width": 920,
+        "color": 7
+      },
+      "id": "9736749c-5fb8-41e4-af3c-0b642103b6e5",
+      "name": "Note 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        760,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 3. Answer Vapi\nAll results are merged and returned in one response with HTTP 200 (Vapi expects 200 even when a tool fails). `result` and `error` are always single-line strings.",
+        "height": 460,
+        "width": 520,
+        "color": 7
+      },
+      "id": "e6f7fe80-87e6-4a5e-a260-d734e7b1184e",
+      "name": "Note 4",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1720,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "vapi-tools",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "bfa25ddd-d465-4c97-a713-be4f97fbb4fd",
+      "name": "Receive Vapi tool call",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "404be4d0-f882-4158-a257-30c9e1adf79f"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "96d9e247-9e23-4cb9-a30d-b33b5fa040a8",
+              "leftValue": "={{ $json.body.message?.type ?? '' }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "tool-calls"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {
+          "looseTypeValidation": true
+        }
+      },
+      "id": "1568ccab-7a2b-4a1f-a5cd-859e41b5c882",
+      "name": "Is it a tool call?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { results: [] } }}",
+        "options": {}
+      },
+      "id": "86c52b4d-9c49-494d-a27e-f1119aa400a3",
+      "name": "Reply 200 - nothing to do",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        220,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "body.message.toolCallList",
+        "include": "noOtherFields",
+        "options": {}
+      },
+      "id": "cfc73cea-6a45-4b29-af71-b2eeb1319c28",
+      "name": "Split tool calls",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Vapi sends each tool call as { id, function: { name, arguments } }.\n// n8n expressions block any property named \"arguments\" for security reasons,\n// so this small Code node reads it instead. Arguments may arrive as an object\n// or as a JSON string; both are handled.\nconst call = $json;\nlet args = call.function?.arguments ?? {};\nif (typeof args === 'string') {\n  try { args = JSON.parse(args); } catch { args = {}; }\n}\nreturn {\n  json: {\n    toolCallId: call.id,\n    toolName: call.function?.name ?? call.name ?? '',\n    args,\n  },\n};"
+      },
+      "id": "a47fbec0-0d6b-4721-ab89-0a97140fee49",
+      "name": "Read tool name and arguments",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        640,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "e5dff78e-7207-47db-af02-4da1ee85facb",
+                    "leftValue": "={{ $json.toolName }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "check_availability"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "check_availability"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "c06104cb-b540-4bbb-af66-2ff7063e99f8",
+                    "leftValue": "={{ $json.toolName }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "book_appointment"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "book_appointment"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "f1ff7e2e-d349-43a8-a7e5-71622b76c29f",
+                    "leftValue": "={{ $json.toolName }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "send_confirmation"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "send_confirmation"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "318ac490-a2e8-4af7-a949-92ffae360d26",
+                    "leftValue": "={{ $json.toolName }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "log_call"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "log_call"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "unknown tool"
+        }
+      },
+      "id": "03739fed-67c3-4d15-a544-603fd06b782b",
+      "name": "Route by tool name",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        860,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "calendar",
+        "calendar": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_CALENDAR_ID }}"
+        },
+        "timeMin": "={{ $json.args.start }}",
+        "timeMax": "={{ $json.args.end }}",
+        "options": {
+          "outputFormat": "availability"
+        }
+      },
+      "id": "0ef60e2b-ad96-4900-ab9f-0480f1caec25",
+      "name": "Check calendar availability",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.4,
+      "position": [
+        1120,
+        -120
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ $json.error ? { toolCallId: $('Read tool name and arguments').item.json.toolCallId, error: \"Sorry, I could not check the calendar right now.\" } : { toolCallId: $('Read tool name and arguments').item.json.toolCallId, result: ($json.available ? 'Yes, that time is free.' : 'Sorry, that time is already booked. Please offer another time.') } }}",
+        "options": {}
+      },
+      "id": "b1bd6827-6aad-40d6-a540-01f93a8e5e1c",
+      "name": "Answer availability",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1400,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_CALENDAR_ID }}"
+        },
+        "start": "={{ $json.args.start }}",
+        "end": "={{ $json.args.end }}",
+        "additionalFields": {
+          "summary": "={{ 'Appointment: ' + ($json.args.name ?? 'Caller') }}",
+          "description": "=Booked by the voice receptionist.\nCaller: {{ $json.args.name ?? 'unknown' }}\nPhone: {{ $json.args.phone ?? 'unknown' }}\nReason: {{ $json.args.reason ?? 'not given' }}"
+        }
+      },
+      "id": "6ee86753-6ba4-441d-a22d-774248e7c41f",
+      "name": "Book appointment in calendar",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.4,
+      "position": [
+        1120,
+        100
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ $json.error ? { toolCallId: $('Read tool name and arguments').item.json.toolCallId, error: \"Sorry, I could not book that appointment. A team member will call you back.\" } : { toolCallId: $('Read tool name and arguments').item.json.toolCallId, result: 'Booked for ' + DateTime.fromISO($('Read tool name and arguments').item.json.args.start).toFormat(\"cccc d LLLL 'at' h:mm a\") + '.' } }}",
+        "options": {}
+      },
+      "id": "70e8559f-b154-4231-ace7-3e917c112ebc",
+      "name": "Answer booking",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1400,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "from": "={{ $env.TWILIO_FROM_NUMBER }}",
+        "to": "={{ $json.args.phone ?? $('Receive Vapi tool call').item.json.body.message.call?.customer?.number }}",
+        "message": "={{ $json.args.message ?? ('Hi ' + ($json.args.name ?? 'there') + ', your appointment with ' + $env.BUSINESS_NAME + ' is confirmed. Reply to this text if you need to change it.') }}",
+        "options": {}
+      },
+      "id": "b75b12e2-96be-4f76-a37f-e985c1d11b8d",
+      "name": "Send confirmation SMS",
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        320
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ $json.error ? { toolCallId: $('Read tool name and arguments').item.json.toolCallId, error: \"Sorry, I could not send the text message.\" } : { toolCallId: $('Read tool name and arguments').item.json.toolCallId, result: 'Confirmation text sent.' } }}",
+        "options": {}
+      },
+      "id": "deee79f9-63a9-492c-af39-61f63573905b",
+      "name": "Answer SMS sent",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1400,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Call Log"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Logged At": "={{ $now.toISO() }}",
+            "Vapi Call ID": "={{ $('Receive Vapi tool call').item.json.body.message.call?.id ?? '' }}",
+            "Caller Name": "={{ $json.args.name ?? '' }}",
+            "Phone": "={{ $json.args.phone ?? $('Receive Vapi tool call').item.json.body.message.call?.customer?.number ?? '' }}",
+            "Reason": "={{ $json.args.reason ?? '' }}",
+            "Outcome": "={{ $json.args.outcome ?? '' }}",
+            "Summary": "={{ $json.args.summary ?? '' }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Logged At",
+              "displayName": "Logged At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Vapi Call ID",
+              "displayName": "Vapi Call ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Caller Name",
+              "displayName": "Caller Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Phone",
+              "displayName": "Phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Reason",
+              "displayName": "Reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Outcome",
+              "displayName": "Outcome",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Summary",
+              "displayName": "Summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "7097c186-2ec5-48f3-adfc-2767828f87fe",
+      "name": "Log call in Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1120,
+        540
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ $json.error ? { toolCallId: $('Read tool name and arguments').item.json.toolCallId, error: \"Sorry, the call could not be logged.\" } : { toolCallId: $('Read tool name and arguments').item.json.toolCallId, result: 'Call logged.' } }}",
+        "options": {}
+      },
+      "id": "7511cea7-63d7-4746-a3ba-b331cb882395",
+      "name": "Answer call logged",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1400,
+        540
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ { toolCallId: $json.toolCallId, error: 'Unknown tool: ' + $json.toolName } }}",
+        "options": {}
+      },
+      "id": "0b24ddb0-cd58-45ed-a5b8-bf15ee2dca6f",
+      "name": "Answer unknown tool",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1400,
+        760
+      ]
+    },
+    {
+      "parameters": {
+        "numberInputs": 5
+      },
+      "id": "88ef12c9-47a5-450a-a2fc-d7e8633cc5c5",
+      "name": "Collect all tool results",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.3,
+      "position": [
+        1780,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { results: $input.all().map(item => item.json) } }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "cb08f1e4-bce2-4e53-a0d7-37c92ebafdba",
+      "name": "Reply to Vapi with results",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2000,
+        300
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Receive Vapi tool call": {
+      "main": [
+        [
+          {
+            "node": "Is it a tool call?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is it a tool call?": {
+      "main": [
+        [
+          {
+            "node": "Split tool calls",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply 200 - nothing to do",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split tool calls": {
+      "main": [
+        [
+          {
+            "node": "Read tool name and arguments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read tool name and arguments": {
+      "main": [
+        [
+          {
+            "node": "Route by tool name",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by tool name": {
+      "main": [
+        [
+          {
+            "node": "Check calendar availability",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Book appointment in calendar",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send confirmation SMS",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log call in Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Answer unknown tool",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check calendar availability": {
+      "main": [
+        [
+          {
+            "node": "Answer availability",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Answer availability",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Answer availability": {
+      "main": [
+        [
+          {
+            "node": "Collect all tool results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Book appointment in calendar": {
+      "main": [
+        [
+          {
+            "node": "Answer booking",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Answer booking",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Answer booking": {
+      "main": [
+        [
+          {
+            "node": "Collect all tool results",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Send confirmation SMS": {
+      "main": [
+        [
+          {
+            "node": "Answer SMS sent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Answer SMS sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Answer SMS sent": {
+      "main": [
+        [
+          {
+            "node": "Collect all tool results",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Log call in Google Sheets": {
+      "main": [
+        [
+          {
+            "node": "Answer call logged",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Answer call logged",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Answer call logged": {
+      "main": [
+        [
+          {
+            "node": "Collect all tool results",
+            "type": "main",
+            "index": 3
+          }
+        ]
+      ]
+    },
+    "Answer unknown tool": {
+      "main": [
+        [
+          {
+            "node": "Collect all tool results",
+            "type": "main",
+            "index": 4
+          }
+        ]
+      ]
+    },
+    "Collect all tool results": {
+      "main": [
+        [
+          {
+            "node": "Reply to Vapi with results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "pfErrorHandler05"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "id": "pfVoiceTools0008"
+}

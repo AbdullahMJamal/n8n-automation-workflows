@@ -1,0 +1,24 @@
+{
+  "message": {
+    "type": "tool-calls",
+    "call": { "id": "sample-call-id", "customer": { "number": "+15555550100" } },
+    "toolCallList": [
+      {
+        "id": "call_book_1",
+        "type": "function",
+        "function": {
+          "name": "book_appointment",
+          "arguments": { "name": "Sam Lee", "phone": "+15555550100", "reason": "Check-up", "start": "2026-12-21T10:00:00-05:00", "end": "2026-12-21T10:30:00-05:00" }
+        }
+      },
+      {
+        "id": "call_log_1",
+        "type": "function",
+        "function": {
+          "name": "log_call",
+          "arguments": { "name": "Sam Lee", "reason": "Check-up", "outcome": "booked", "summary": "New patient booked a check-up for Monday 10am." }
+        }
+      }
+    ]
+  }
+}

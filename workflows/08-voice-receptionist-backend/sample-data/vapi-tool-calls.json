@@ -1,0 +1,16 @@
+{
+  "message": {
+    "type": "tool-calls",
+    "call": { "id": "sample-call-id", "customer": { "number": "+15555550100" } },
+    "toolCallList": [
+      {
+        "id": "call_check_1",
+        "type": "function",
+        "function": {
+          "name": "check_availability",
+          "arguments": { "start": "2026-12-21T10:00:00-05:00", "end": "2026-12-21T10:30:00-05:00" }
+        }
+      }
+    ]
+  }
+}
