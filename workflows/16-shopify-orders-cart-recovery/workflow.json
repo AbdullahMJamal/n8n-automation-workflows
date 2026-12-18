@@ -1,0 +1,1581 @@
+{
+  "name": "16 Shopify orders and abandoned-cart recovery",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 16 Shopify orders and abandoned-cart recovery\n**A:** every new order is logged, big orders are flagged in Slack and big spenders are tagged VIP.\n**B:** abandoned checkouts get a personal reminder after 1 hour and a second one (with an optional discount) after 24 hours, unless they buy first.\n\nShopify calls use the **GraphQL Admin API** via **HTTP Request**, because n8n's Shopify node has no abandoned-checkout or customer-tag actions.\n\nErrors go to **05 Global error handler**.",
+        "height": 600,
+        "width": 400,
+        "color": 4
+      },
+      "id": "8f276a20-6d9a-4d92-ae70-b690cc18537b",
+      "name": "Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -460,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### A1. Log every order\nThe Shopify trigger fires on **orders/create**. The order is added to the **Orders** tab. Orders at or above `ORDER_ALERT_THRESHOLD` are posted to Slack.",
+        "height": 400,
+        "width": 900,
+        "color": 7
+      },
+      "id": "54acb7a8-bdd1-4c26-a78d-02b8779295a1",
+      "name": "Note 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### A2. VIP tag\nFor orders with a customer account, lifetime spend is checked. At or above `VIP_SPEND_THRESHOLD`, the customer gets the `VIP` tag (once).",
+        "height": 400,
+        "width": 1100,
+        "color": 7
+      },
+      "id": "75fe7f7a-b029-4324-acc3-94afe1fea826",
+      "name": "Note 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        900,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### B1. Find new abandoned checkouts\nEvery 30 minutes, checkouts from the last 3 hours are fetched. Ones without an email, or already in **Cart Recovery**, are skipped. New ones are logged before anything is sent.",
+        "height": 440,
+        "width": 1500,
+        "color": 7
+      },
+      "id": "065b1a2a-fc2f-429d-a7bd-b0dd7a3255d3",
+      "name": "Note 4",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### B2. Two reminders, stop if they buy\nAfter 1 hour and again after 24 more hours, Shopify is checked for an order from that email since the checkout. If there is one, the sequence stops and the row is marked. Otherwise Claude writes one short personal line about the items for the email.",
+        "height": 640,
+        "width": 2900,
+        "color": 7
+      },
+      "id": "23704874-051c-4789-a1be-09314c74d87f",
+      "name": "Note 5",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1500,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "accessToken",
+        "topic": "orders/create"
+      },
+      "id": "5dee5c38-9a8d-45c3-adfb-9e95829f369c",
+      "name": "New Shopify order",
+      "type": "n8n-nodes-base.shopifyTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        160
+      ],
+      "webhookId": "5fbba448-78bf-40b5-a48a-85a1484df75c"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "bf44191c-bfa9-45e3-a44b-76044dbdfeb8",
+              "name": "orderName",
+              "value": "={{ $json.name }}",
+              "type": "string"
+            },
+            {
+              "id": "05793850-fa17-454e-a9ef-685ed053a358",
+              "name": "orderId",
+              "value": "={{ $json.admin_graphql_api_id }}",
+              "type": "string"
+            },
+            {
+              "id": "6b12528f-fa89-4c53-ab5b-4de7f484270f",
+              "name": "total",
+              "value": "={{ Number($json.total_price) }}",
+              "type": "number"
+            },
+            {
+              "id": "881c1da6-caf0-41b0-a8cf-9a4d52b9806d",
+              "name": "currency",
+              "value": "={{ $json.currency }}",
+              "type": "string"
+            },
+            {
+              "id": "18ad3429-070f-404c-a5d0-a8c57fffba03",
+              "name": "email",
+              "value": "={{ $json.email ?? $json.customer?.email ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "c256db04-8673-4127-ab3c-c59c7221f646",
+              "name": "customerName",
+              "value": "={{ [$json.customer?.first_name, $json.customer?.last_name].filter(Boolean).join(' ') || 'Guest' }}",
+              "type": "string"
+            },
+            {
+              "id": "38224013-bced-4ec8-a39b-dcbe77ba316e",
+              "name": "customerId",
+              "value": "={{ $json.customer?.admin_graphql_api_id ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "128b134c-9fcf-4cb0-aad1-ee301394a50f",
+              "name": "items",
+              "value": "={{ ($json.line_items ?? []).map(li => li.quantity + ' x ' + li.title).join(', ') }}",
+              "type": "string"
+            },
+            {
+              "id": "5be5fdd1-586d-4e14-a549-c71bffd20a1e",
+              "name": "createdAt",
+              "value": "={{ $json.created_at }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "501f5136-be56-4259-a53d-23fbf4b9cfef",
+      "name": "Pick order details",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Orders"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Order": "={{ $json.orderName }}",
+            "Created At": "={{ $json.createdAt }}",
+            "Customer": "={{ $json.customerName }}",
+            "Email": "={{ $json.email }}",
+            "Total": "={{ $json.total }}",
+            "Currency": "={{ $json.currency }}",
+            "Items": "={{ $json.items }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Order",
+              "displayName": "Order",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Created At",
+              "displayName": "Created At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Customer",
+              "displayName": "Customer",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Total",
+              "displayName": "Total",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Currency",
+              "displayName": "Currency",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Items",
+              "displayName": "Items",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "7e5502ce-26d0-4888-a925-7dafc16c5e08",
+      "name": "Log order in Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        440,
+        160
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "3f5840ed-5fe5-44d0-a6f3-24ae55a1f31b",
+              "leftValue": "={{ $('Pick order details').item.json.total }}",
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              },
+              "rightValue": "={{ Number($env.ORDER_ALERT_THRESHOLD) }}"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {
+          "looseTypeValidation": true
+        }
+      },
+      "id": "5681d66d-4526-4aee-afd6-32ccddba7fb6",
+      "name": "Big order?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        660,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.SLACK_CHANNEL }}"
+        },
+        "text": "=:moneybag: *Big order {{ $('Pick order details').item.json.orderName }}*: {{ $('Pick order details').item.json.total }} {{ $('Pick order details').item.json.currency }} from {{ $('Pick order details').item.json.customerName }}\n{{ $('Pick order details').item.json.items }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "19b3965f-294a-4f36-ad71-8c67fe1517d3",
+      "name": "Alert team about big order",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        880,
+        60
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "34a1c90f-7672-43c6-adba-25e30633eb1e",
+              "leftValue": "={{ $('Pick order details').item.json.customerId }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "2eaf9883-6821-4bb1-a664-3ce9e15e753b",
+      "name": "Has a customer account?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://{{ $env.SHOPIFY_STORE_DOMAIN }}/admin/api/{{ $env.SHOPIFY_API_VERSION }}/graphql.json",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "shopifyAccessTokenApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: \"query ($id: ID!) { customer(id: $id) { id amountSpent { amount } numberOfOrders tags } }\", variables: { id: $('Pick order details').item.json.customerId } }) }}",
+        "options": {}
+      },
+      "id": "1fcc18f3-5abb-4333-ad90-116481782a24",
+      "name": "Get customer lifetime spend",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        160
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "267ff2df-dd9a-499a-ac1c-374ff0e4e759",
+              "leftValue": "={{ Number($json.data.customer.amountSpent.amount) }}",
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              },
+              "rightValue": "={{ Number($env.VIP_SPEND_THRESHOLD) }}"
+            },
+            {
+              "id": "d984f8cb-b163-45ee-ae9a-65efd8f942d9",
+              "leftValue": "={{ $json.data.customer.tags.includes('VIP') }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {
+          "looseTypeValidation": true
+        }
+      },
+      "id": "c23ff911-7f82-4c76-af7b-53a150428f2d",
+      "name": "VIP and not tagged yet?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://{{ $env.SHOPIFY_STORE_DOMAIN }}/admin/api/{{ $env.SHOPIFY_API_VERSION }}/graphql.json",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "shopifyAccessTokenApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: \"mutation ($id: ID!, $tags: [String!]!) { tagsAdd(id: $id, tags: $tags) { node { id } userErrors { message } } }\", variables: { id: $('Pick order details').item.json.customerId, tags: ['VIP'] } }) }}",
+        "options": {}
+      },
+      "id": "e4f7f2b9-8131-4049-a115-862f1741b4cf",
+      "name": "Tag customer as VIP",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1760,
+        100
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 30
+            }
+          ]
+        }
+      },
+      "id": "be0f0e24-f598-47fd-ac77-141dcbe680f6",
+      "name": "Every 30 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://{{ $env.SHOPIFY_STORE_DOMAIN }}/admin/api/{{ $env.SHOPIFY_API_VERSION }}/graphql.json",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "shopifyAccessTokenApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: \"query ($q: String!) { abandonedCheckouts(first: 50, query: $q) { nodes { id createdAt abandonedCheckoutUrl completedAt customer { email firstName } lineItems(first: 5) { nodes { title quantity } } } } }\", variables: { q: \"created_at:>='\" + $now.minus({ hours: 3 }).toISO() + \"'\" } }) }}",
+        "options": {}
+      },
+      "id": "d1459356-b7b1-42cd-ad2a-04124c3b8a9b",
+      "name": "Get recent abandoned checkouts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        640
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "data.abandonedCheckouts.nodes",
+        "options": {}
+      },
+      "id": "92faf21a-4d23-4360-ac9d-beb3a1afc3b3",
+      "name": "Split checkouts",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "1c2e5d8d-8b82-47f1-ab1e-1b4145ace952",
+              "leftValue": "={{ $json.customer?.email ?? '' }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "0b3e5fdf-de7a-4217-aa9e-5956f91f9432",
+              "leftValue": "={{ $json.completedAt ?? '' }}",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "0f4de38d-3252-4f41-ae5f-fa84f621403a",
+      "name": "Has an email?",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.4,
+      "position": [
+        660,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Cart Recovery"
+        },
+        "options": {}
+      },
+      "id": "18bda822-5454-4c2a-ab55-2b03c0718c02",
+      "name": "Read recovery log",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        880,
+        640
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Keeps only abandoned checkouts that are not already in the Cart Recovery tab,\n// so each checkout gets at most one recovery sequence.\nconst seen = new Set($('Read recovery log').all().map((i) => String(i.json['Checkout ID'] ?? '')));\nreturn $('Has an email?').all()\n  .filter((i) => !seen.has(String(i.json.id)))\n  .map((i) => ({\n    json: {\n      checkoutId: i.json.id,\n      createdAt: i.json.createdAt,\n      checkoutUrl: i.json.abandonedCheckoutUrl,\n      email: i.json.customer.email,\n      firstName: i.json.customer.firstName || 'there',\n      items: (i.json.lineItems?.nodes ?? []).map((li) => li.quantity + ' x ' + li.title).join(', '),\n    },\n  }));"
+      },
+      "id": "d5b90032-83ae-47df-a224-da37295c7446",
+      "name": "Keep only new checkouts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Cart Recovery"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Checkout ID": "={{ $('Keep only new checkouts').item.json.checkoutId }}",
+            "Email": "={{ $('Keep only new checkouts').item.json.email }}",
+            "First Name": "={{ $('Keep only new checkouts').item.json.firstName }}",
+            "Items": "={{ $('Keep only new checkouts').item.json.items }}",
+            "Checkout URL": "={{ $('Keep only new checkouts').item.json.checkoutUrl }}",
+            "Created At": "={{ $('Keep only new checkouts').item.json.createdAt }}",
+            "Status": "waiting",
+            "Updated At": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "Checkout ID"
+          ],
+          "schema": [
+            {
+              "id": "Checkout ID",
+              "displayName": "Checkout ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "First Name",
+              "displayName": "First Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Items",
+              "displayName": "Items",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Checkout URL",
+              "displayName": "Checkout URL",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Created At",
+              "displayName": "Created At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Updated At",
+              "displayName": "Updated At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "3ee2c655-a718-422e-aca0-623e6ea4d8db",
+      "name": "Log checkout as started",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1320,
+        640
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "amount": 1,
+        "unit": "hours"
+      },
+      "id": "5f96c92a-86ec-4612-a9f8-fc0c154ae7d9",
+      "name": "Wait 1 hour",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1540,
+        640
+      ],
+      "webhookId": "b6e0a657-c4aa-4b6c-a295-dac6ee28b942"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://{{ $env.SHOPIFY_STORE_DOMAIN }}/admin/api/{{ $env.SHOPIFY_API_VERSION }}/graphql.json",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "shopifyAccessTokenApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: \"query ($q: String!) { orders(first: 1, query: $q) { nodes { id name createdAt } } }\", variables: { q: 'email:' + $('Keep only new checkouts').item.json.email + \" created_at:>='\" + $('Keep only new checkouts').item.json.createdAt + \"'\" } }) }}",
+        "options": {}
+      },
+      "id": "cc35c601-a424-41ad-acfc-a982eec42a8a",
+      "name": "Check for an order",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1760,
+        640
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "d65cfa4b-83d5-433a-a88d-d8342f3d286f",
+              "leftValue": "={{ $json.data.orders.nodes }}",
+              "operator": {
+                "type": "array",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {
+          "looseTypeValidation": true
+        }
+      },
+      "id": "b1100c4f-a6a5-41fa-ad03-61b1cf2da1b8",
+      "name": "Bought already?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Cart Recovery"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Checkout ID": "={{ $('Keep only new checkouts').item.json.checkoutId }}",
+            "Status": "purchased",
+            "Updated At": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "Checkout ID"
+          ],
+          "schema": [
+            {
+              "id": "Checkout ID",
+              "displayName": "Checkout ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Updated At",
+              "displayName": "Updated At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "8b3de447-d073-4b03-ae3f-ab008a9ef947",
+      "name": "Mark as purchased",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2200,
+        520
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Customer first name: {{ $('Keep only new checkouts').item.json.firstName }}\nItems left in the cart: {{ $('Keep only new checkouts').item.json.items }}",
+        "messages": {
+          "messageValues": [
+            {
+              "type": "SystemMessagePromptTemplate",
+              "message": "=You write for {{ $env.BUSINESS_NAME }}, an online store. Write ONE friendly sentence (under 25 words) about the items this customer left in their cart. No discounts, no pressure, no emojis, no invented product details. Return only the sentence."
+            }
+          ]
+        }
+      },
+      "id": "491bdf6f-18b5-4bae-af60-c4d5f3e84efd",
+      "name": "Write a personal line with Claude",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        2200,
+        760
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "claude-sonnet-5-5",
+          "cachedResultName": "Claude Sonnet 5.5"
+        },
+        "options": {
+          "maxTokensToSample": 120,
+          "temperature": 0.6
+        }
+      },
+      "id": "561b974b-ea66-454f-a2ef-477a00501b62",
+      "name": "Claude chat model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        2200,
+        980
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Keep only new checkouts').item.json.email }}",
+        "subject": "=You left something in your cart",
+        "emailType": "text",
+        "message": "=Hi {{ $('Keep only new checkouts').item.json.firstName }},\n\n{{ $json.text.trim() }}\n\nYour cart is saved here: {{ $('Keep only new checkouts').item.json.checkoutUrl }}\n\nAny questions? Just reply to this email.\n\nThe {{ $env.BUSINESS_NAME }} team",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "={{ $env.BUSINESS_NAME }}"
+        }
+      },
+      "id": "0abcd210-533a-482f-a1ff-ecab9dc4e64e",
+      "name": "Send recovery email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        2420,
+        760
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Cart Recovery"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Checkout ID": "={{ $('Keep only new checkouts').item.json.checkoutId }}",
+            "Status": "email 1 sent",
+            "Email 1 Sent At": "={{ $now.toISO() }}",
+            "Updated At": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "Checkout ID"
+          ],
+          "schema": [
+            {
+              "id": "Checkout ID",
+              "displayName": "Checkout ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Email 1 Sent At",
+              "displayName": "Email 1 Sent At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Updated At",
+              "displayName": "Updated At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "f9cbdcb7-b027-4c27-a267-0b129dd2218e",
+      "name": "Mark first email sent",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2640,
+        760
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "amount": 24,
+        "unit": "hours"
+      },
+      "id": "d3f25b98-f3d5-4df6-ae9c-5db4b3fa6287",
+      "name": "Wait 24 hours",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2860,
+        760
+      ],
+      "webhookId": "e1ec10d9-5c1e-4e8a-a827-26fe416076f7"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://{{ $env.SHOPIFY_STORE_DOMAIN }}/admin/api/{{ $env.SHOPIFY_API_VERSION }}/graphql.json",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "shopifyAccessTokenApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: \"query ($q: String!) { orders(first: 1, query: $q) { nodes { id name createdAt } } }\", variables: { q: 'email:' + $('Keep only new checkouts').item.json.email + \" created_at:>='\" + $('Keep only new checkouts').item.json.createdAt + \"'\" } }) }}",
+        "options": {}
+      },
+      "id": "04a0eb48-54ab-41e9-a7d4-e3e25a0314c2",
+      "name": "Check again for an order",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3080,
+        760
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "4099d863-fb89-43cc-a7ed-bd739b0cc114",
+              "leftValue": "={{ $json.data.orders.nodes }}",
+              "operator": {
+                "type": "array",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {
+          "looseTypeValidation": true
+        }
+      },
+      "id": "e77bce62-0943-477d-a0cc-4942c06498e1",
+      "name": "Bought after first email?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        3300,
+        760
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Cart Recovery"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Checkout ID": "={{ $('Keep only new checkouts').item.json.checkoutId }}",
+            "Status": "recovered",
+            "Updated At": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "Checkout ID"
+          ],
+          "schema": [
+            {
+              "id": "Checkout ID",
+              "displayName": "Checkout ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Updated At",
+              "displayName": "Updated At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "a45b2e6e-5cee-4ca2-af23-ce023dfc497c",
+      "name": "Mark as recovered",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        3520,
+        640
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Keep only new checkouts').item.json.email }}",
+        "subject": "=Still thinking it over?",
+        "emailType": "text",
+        "message": "=Hi {{ $('Keep only new checkouts').item.json.firstName }},\n\nJust a quick reminder that your cart ({{ $('Keep only new checkouts').item.json.items }}) is still saved: {{ $('Keep only new checkouts').item.json.checkoutUrl }}\n{{ $env.RECOVERY_DISCOUNT_CODE ? '\\nUse code ' + $env.RECOVERY_DISCOUNT_CODE + ' at checkout for a little extra off.\\n' : '' }}\nThe {{ $env.BUSINESS_NAME }} team",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "={{ $env.BUSINESS_NAME }}"
+        }
+      },
+      "id": "20cb5ad7-3f3e-470c-a811-f00bd2a0e780",
+      "name": "Send reminder with discount",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        3520,
+        880
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Cart Recovery"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Checkout ID": "={{ $('Keep only new checkouts').item.json.checkoutId }}",
+            "Status": "reminder sent",
+            "Email 2 Sent At": "={{ $now.toISO() }}",
+            "Updated At": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "Checkout ID"
+          ],
+          "schema": [
+            {
+              "id": "Checkout ID",
+              "displayName": "Checkout ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Email 2 Sent At",
+              "displayName": "Email 2 Sent At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Updated At",
+              "displayName": "Updated At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "9eed1601-2af9-4870-aaa0-5c8fe242e703",
+      "name": "Mark reminder sent",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        3740,
+        880
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "New Shopify order": {
+      "main": [
+        [
+          {
+            "node": "Pick order details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick order details": {
+      "main": [
+        [
+          {
+            "node": "Log order in Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log order in Sheets": {
+      "main": [
+        [
+          {
+            "node": "Big order?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Big order?": {
+      "main": [
+        [
+          {
+            "node": "Alert team about big order",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Has a customer account?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert team about big order": {
+      "main": [
+        [
+          {
+            "node": "Has a customer account?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has a customer account?": {
+      "main": [
+        [
+          {
+            "node": "Get customer lifetime spend",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get customer lifetime spend": {
+      "main": [
+        [
+          {
+            "node": "VIP and not tagged yet?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VIP and not tagged yet?": {
+      "main": [
+        [
+          {
+            "node": "Tag customer as VIP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every 30 minutes": {
+      "main": [
+        [
+          {
+            "node": "Get recent abandoned checkouts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get recent abandoned checkouts": {
+      "main": [
+        [
+          {
+            "node": "Split checkouts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split checkouts": {
+      "main": [
+        [
+          {
+            "node": "Has an email?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has an email?": {
+      "main": [
+        [
+          {
+            "node": "Read recovery log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read recovery log": {
+      "main": [
+        [
+          {
+            "node": "Keep only new checkouts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep only new checkouts": {
+      "main": [
+        [
+          {
+            "node": "Log checkout as started",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log checkout as started": {
+      "main": [
+        [
+          {
+            "node": "Wait 1 hour",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 1 hour": {
+      "main": [
+        [
+          {
+            "node": "Check for an order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check for an order": {
+      "main": [
+        [
+          {
+            "node": "Bought already?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bought already?": {
+      "main": [
+        [
+          {
+            "node": "Mark as purchased",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Write a personal line with Claude",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write a personal line with Claude": {
+      "main": [
+        [
+          {
+            "node": "Send recovery email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send recovery email": {
+      "main": [
+        [
+          {
+            "node": "Mark first email sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark first email sent": {
+      "main": [
+        [
+          {
+            "node": "Wait 24 hours",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 24 hours": {
+      "main": [
+        [
+          {
+            "node": "Check again for an order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check again for an order": {
+      "main": [
+        [
+          {
+            "node": "Bought after first email?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bought after first email?": {
+      "main": [
+        [
+          {
+            "node": "Mark as recovered",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send reminder with discount",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send reminder with discount": {
+      "main": [
+        [
+          {
+            "node": "Mark reminder sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude chat model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Write a personal line with Claude",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "pfErrorHandler05"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "id": "pfShopifyCart016"
+}

@@ -1,0 +1,25 @@
+{
+  "_note": "GraphQL Admin API response for the abandoned checkouts query (fictional).",
+  "data": {
+    "abandonedCheckouts": {
+      "nodes": [
+        {
+          "id": "gid://shopify/AbandonedCheckout/9001",
+          "createdAt": "2026-12-17T09:40:00Z",
+          "abandonedCheckoutUrl": "https://acme-store.example.com/checkouts/recover/9001",
+          "completedAt": null,
+          "customer": { "email": "robin.ito@example.com", "firstName": "Robin" },
+          "lineItems": { "nodes": [{ "title": "Whitening strips (14 days)", "quantity": 1 }, { "title": "Travel floss pack", "quantity": 3 }] }
+        },
+        {
+          "id": "gid://shopify/AbandonedCheckout/9002",
+          "createdAt": "2026-12-17T09:55:00Z",
+          "abandonedCheckoutUrl": "https://acme-store.example.com/checkouts/recover/9002",
+          "completedAt": null,
+          "customer": null,
+          "lineItems": { "nodes": [{ "title": "Sonic electric toothbrush", "quantity": 1 }] }
+        }
+      ]
+    }
+  }
+}
