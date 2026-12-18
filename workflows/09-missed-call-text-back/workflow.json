@@ -1,0 +1,367 @@
+{
+  "name": "09 Missed-call text-back",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 09 Missed-call text-back\nWhen a call to the business number is not answered, the caller gets a text within seconds, the call is logged, and the team is told in Slack.\n\nErrors go to **05 Global error handler**.",
+        "height": 420,
+        "width": 360,
+        "color": 4
+      },
+      "id": "a46f5407-6631-4552-ab97-12f874c49653",
+      "name": "Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -420,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. Was it missed?\nTwilio posts the call result here (as the `<Dial action>` URL or a status callback). `no-answer`, `busy`, `failed` and `canceled` count as missed. Twilio always gets a valid TwiML reply quickly.",
+        "height": 520,
+        "width": 520,
+        "color": 7
+      },
+      "id": "ddde8fb5-136d-444f-a89a-1194ddf29999",
+      "name": "Note 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Text back, log, alert\nThe SMS is sent from your Twilio number, the call is added to the **Missed Calls** tab, and Slack gets an alert. Each step retries 3 times.",
+        "height": 420,
+        "width": 760,
+        "color": 7
+      },
+      "id": "64d2156a-5537-4ac0-a909-d20d198f23bd",
+      "name": "Note 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        520,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "missed-call",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "e886cb96-5c3f-475c-aee6-8c9e5b9859a9",
+      "name": "Twilio call status webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "64408e77-926c-4629-ab4e-16c53bb40212"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "0f15afb0-e6ec-4aca-a224-deb1dde70490",
+              "leftValue": "={{ $json.body.DialCallStatus ?? $json.body.CallStatus ?? '' }}",
+              "operator": {
+                "type": "string",
+                "operation": "regex"
+              },
+              "rightValue": "^(no-answer|busy|failed|canceled)$"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {
+          "looseTypeValidation": true
+        }
+      },
+      "id": "6b62716b-3ce1-4a0b-a271-f9973496f5f8",
+      "name": "Was the call missed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "<Response></Response>",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/xml"
+              }
+            ]
+          }
+        }
+      },
+      "id": "5b1c33fa-a15e-4eb5-a81a-65862578e7ba",
+      "name": "Reply to Twilio - call answered",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        240,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "<Response><Say>Sorry we missed your call. We are sending you a text message now.</Say></Response>",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/xml"
+              }
+            ]
+          }
+        }
+      },
+      "id": "fb50cdc2-3f90-41b8-a1e7-d702c7224aa2",
+      "name": "Reply to Twilio - missed",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        560,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "from": "={{ $env.TWILIO_FROM_NUMBER }}",
+        "to": "={{ $('Twilio call status webhook').item.json.body.From }}",
+        "message": "=Hi, this is {{ $env.BUSINESS_NAME }}. Sorry we missed your call! How can we help? Just reply to this text.",
+        "options": {}
+      },
+      "id": "b7608317-1073-4350-a5f6-882f5ef11c16",
+      "name": "Text the caller back",
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [
+        780,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Missed Calls"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Time": "={{ $now.toISO() }}",
+            "Caller": "={{ $('Twilio call status webhook').item.json.body.From }}",
+            "Called Number": "={{ $('Twilio call status webhook').item.json.body.To }}",
+            "Call Status": "={{ $('Twilio call status webhook').item.json.body.DialCallStatus ?? $('Twilio call status webhook').item.json.body.CallStatus }}",
+            "Call SID": "={{ $('Twilio call status webhook').item.json.body.CallSid }}",
+            "Text Sent": "yes"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Time",
+              "displayName": "Time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Caller",
+              "displayName": "Caller",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Called Number",
+              "displayName": "Called Number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Call Status",
+              "displayName": "Call Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Call SID",
+              "displayName": "Call SID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Text Sent",
+              "displayName": "Text Sent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "0550b8f5-b053-49b0-a847-b7b3d5f99c13",
+      "name": "Log missed call in Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1000,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.SLACK_CHANNEL }}"
+        },
+        "text": "=:telephone_receiver: Missed call from {{ $('Twilio call status webhook').item.json.body.From }}. They have been sent a text and the call is logged in Sheets.",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "e0e2ed29-aafb-426c-aef1-05d2256395d5",
+      "name": "Alert team in Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        1220,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Twilio call status webhook": {
+      "main": [
+        [
+          {
+            "node": "Was the call missed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Was the call missed?": {
+      "main": [
+        [
+          {
+            "node": "Reply to Twilio - missed",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply to Twilio - call answered",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply to Twilio - missed": {
+      "main": [
+        [
+          {
+            "node": "Text the caller back",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Text the caller back": {
+      "main": [
+        [
+          {
+            "node": "Log missed call in Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log missed call in Sheets": {
+      "main": [
+        [
+          {
+            "node": "Alert team in Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "pfErrorHandler05"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "id": "pfMissedCall0009"
+}
