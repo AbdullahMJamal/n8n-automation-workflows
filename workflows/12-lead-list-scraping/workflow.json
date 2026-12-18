@@ -1,0 +1,522 @@
+{
+  "name": "12 Lead list scraping pipeline",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 12 Lead list scraping pipeline\nOnce a week, a **public** directory page is fetched, each listing's name, website and category is pulled out, cleaned, de-duplicated, and only new leads are added to Google Sheets.\n\n**Public data only. Respect each site's terms and robots.txt.**\n\nErrors go to **05 Global error handler**.",
+        "height": 480,
+        "width": 360,
+        "color": 4
+      },
+      "id": "bd787d13-23dc-408f-ab0d-f770b365e655",
+      "name": "Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -420,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. Fetch and find listings\n`DIRECTORY_URL` is a placeholder. Change the CSS selectors (`.listing`, `.listing-name`, `a.listing-website`, `.listing-category`) to match the real page. If no listings are found, the run **stops with an error** so you know the page has changed.",
+        "height": 480,
+        "width": 760,
+        "color": 7
+      },
+      "id": "4e3bd3f8-a22c-41de-a3d9-67cd640187b5",
+      "name": "Note 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Extract, clean, de-duplicate\nEach listing card is parsed. A **Code** node trims text, normalises websites to the homepage and removes repeats within the run.",
+        "height": 480,
+        "width": 700,
+        "color": 7
+      },
+      "id": "f4c7bb2a-b73b-490f-a665-f950a3680c4f",
+      "name": "Note 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        760,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 3. Only add new leads\nThe existing **Scraped Leads** tab is read once, a second Code node drops anything already there, and the rest are appended.",
+        "height": 480,
+        "width": 720,
+        "color": 7
+      },
+      "id": "dedeb333-d341-4632-ab62-df7b23f0e40c",
+      "name": "Note 4",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1500,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 7
+            }
+          ]
+        }
+      },
+      "id": "80d460c3-3182-4d54-ad7e-7f4a27b8caf3",
+      "name": "Every Monday at 07:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $env.DIRECTORY_URL }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (compatible; n8n lead-list pipeline)"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text",
+              "outputPropertyName": "html"
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "id": "e099086e-3683-4b3f-ac7c-e11c898f8913",
+      "name": "Fetch directory page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "operation": "extractHtmlContent",
+        "dataPropertyName": "html",
+        "extractionValues": {
+          "values": [
+            {
+              "key": "listings",
+              "cssSelector": ".listing",
+              "returnValue": "html",
+              "returnArray": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "6d1fbdba-e0ef-421b-a268-ff9eb95a5bf9",
+      "name": "Find listing cards",
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.3,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "8cf9809e-3977-43df-aae8-13259225ec99",
+              "leftValue": "={{ $json.listings ?? [] }}",
+              "operator": {
+                "type": "array",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {
+          "looseTypeValidation": true
+        }
+      },
+      "id": "1eb7b3ce-0bf2-4d2d-a2a0-e40349d69d2e",
+      "name": "Any listings found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "No listings were found on the directory page. The page layout or the CSS selectors may have changed."
+      },
+      "id": "b49f90bd-dfa8-4575-ab93-57d7605e2836",
+      "name": "Stop - no listings found",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        660,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "listings",
+        "options": {
+          "destinationFieldName": "listingHtml"
+        }
+      },
+      "id": "37996118-255f-45dd-abb4-c00430d0625e",
+      "name": "Split listing cards",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "extractHtmlContent",
+        "dataPropertyName": "listingHtml",
+        "extractionValues": {
+          "values": [
+            {
+              "key": "name",
+              "cssSelector": ".listing-name",
+              "returnValue": "text",
+              "returnArray": false
+            },
+            {
+              "key": "website",
+              "cssSelector": "a.listing-website",
+              "returnValue": "attribute",
+              "attribute": "href",
+              "returnArray": false
+            },
+            {
+              "key": "category",
+              "cssSelector": ".listing-category",
+              "returnValue": "text",
+              "returnArray": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d8098761-1f73-42c4-aabb-639100aee2da",
+      "name": "Extract name, website, category",
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.3,
+      "position": [
+        1100,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Cleans the scraped listings and removes duplicates within this run.\n// A listing is a duplicate if it has the same website domain (or, with no website, the same name).\nconst seen = new Set();\nconst out = [];\n\nfor (const item of $input.all()) {\n  const name = String(item.json.name ?? '').replace(/\\s+/g, ' ').trim();\n  if (!name) continue; // skip empty cards\n\n  // Normalise the website to its homepage (scheme + host) and derive the domain.\n  // Plain regex rather than new URL(), so it behaves the same in every Code node sandbox.\n  let website = String(item.json.website ?? '').trim();\n  let domain = '';\n  if (website) {\n    if (!/^https?:\\/\\//i.test(website)) website = 'https://' + website.replace(/^\\/+/, '');\n    const m = website.match(/^(https?):\\/\\/([^\\/?#:\\s]+)/i);\n    if (m) {\n      const host = m[2].toLowerCase();\n      domain = host.replace(/^www\\./, '');\n      website = m[1].toLowerCase() + '://' + host; // drops paths and tracking parameters\n    } else {\n      website = '';\n    }\n  }\n\n  const key = domain || name.toLowerCase();\n  if (seen.has(key)) continue;\n  seen.add(key);\n\n  out.push({\n    json: {\n      name,\n      website,\n      domain,\n      category: String(item.json.category ?? '').replace(/\\s+/g, ' ').trim(),\n      key,\n    },\n  });\n}\n\nreturn out;"
+      },
+      "id": "5dee6c77-271a-487e-aced-62446dd1e638",
+      "name": "Clean and de-duplicate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Scraped Leads"
+        },
+        "options": {}
+      },
+      "id": "99251eb3-558b-49ed-ad9f-624be5ab389c",
+      "name": "Read existing leads",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1560,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Keeps only leads that are not already in the Scraped Leads tab.\nconst existing = new Set(\n  $input.all()\n    .map((i) => String(i.json['Domain'] || i.json['Name'] || '').toLowerCase().trim())\n    .filter(Boolean),\n);\n\nreturn $('Clean and de-duplicate').all()\n  .filter((i) => !existing.has(i.json.key))\n  .map((i) => ({ json: i.json }));"
+      },
+      "id": "8dcba4c7-9839-4876-a977-bdf3f9e92804",
+      "name": "Keep only new leads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1780,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Scraped Leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Name": "={{ $json.name }}",
+            "Website": "={{ $json.website }}",
+            "Domain": "={{ $json.domain }}",
+            "Category": "={{ $json.category }}",
+            "Source URL": "={{ $env.DIRECTORY_URL }}",
+            "Scraped At": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Website",
+              "displayName": "Website",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Domain",
+              "displayName": "Domain",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Category",
+              "displayName": "Category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Source URL",
+              "displayName": "Source URL",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Scraped At",
+              "displayName": "Scraped At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "f3686e95-0bc2-4ed5-a11e-38586e3d6865",
+      "name": "Append new leads to Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2000,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Every Monday at 07:00": {
+      "main": [
+        [
+          {
+            "node": "Fetch directory page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch directory page": {
+      "main": [
+        [
+          {
+            "node": "Find listing cards",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find listing cards": {
+      "main": [
+        [
+          {
+            "node": "Any listings found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any listings found?": {
+      "main": [
+        [
+          {
+            "node": "Split listing cards",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop - no listings found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split listing cards": {
+      "main": [
+        [
+          {
+            "node": "Extract name, website, category",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract name, website, category": {
+      "main": [
+        [
+          {
+            "node": "Clean and de-duplicate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean and de-duplicate": {
+      "main": [
+        [
+          {
+            "node": "Read existing leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read existing leads": {
+      "main": [
+        [
+          {
+            "node": "Keep only new leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep only new leads": {
+      "main": [
+        [
+          {
+            "node": "Append new leads to Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "pfErrorHandler05"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "id": "pfLeadScrape0012"
+}
