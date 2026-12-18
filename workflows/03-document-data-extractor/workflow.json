@@ -138,7 +138,10 @@
       ],
       "notes": "CONFIGURE: create a 'Header Auth' credential -> Name: Authorization, Value: Bearer <LLAMA_CLOUD_API_KEY>. Returns a job id.",
       "notesInFlow": true,
-      "credentials": {}
+      "credentials": {},
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
     },
     {
       "parameters": {
@@ -192,7 +195,10 @@
       ],
       "notes": "CONFIGURE: same LlamaParse Header Auth credential.",
       "notesInFlow": true,
-      "credentials": {}
+      "credentials": {},
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
     },
     {
       "parameters": {
@@ -323,7 +329,10 @@
       ],
       "notes": "CONFIGURE: same LlamaParse Header Auth credential. Returns { markdown }.",
       "notesInFlow": true,
-      "credentials": {}
+      "credentials": {},
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
     },
     {
       "parameters": {
@@ -1136,6 +1145,86 @@
       "notes": "CONFIGURE: Discord Webhook credential (can be a separate #needs-review channel).",
       "notesInFlow": true,
       "credentials": {}
+    },
+    {
+      "parameters": {
+        "content": "## Document Data Extractor\nDrop a document into the **Invoice Inbox** Drive folder. About a minute later its details appear as a checked row in Google Sheets.\n\nEdit the **Config** node for the Sheet link, confidence threshold and polling limit.\n\nErrors go to **05 Global error handler**.",
+        "height": 520,
+        "width": 420,
+        "color": 4
+      },
+      "id": "185d84ed-38d0-4668-a79c-e969efedc6d6",
+      "name": "Sticky Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -480,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. New file and settings\nThe Drive trigger fires for new files in the Inbox folder. **Config** holds the settings and **Loop Over Items** handles one file at a time.",
+        "height": 400,
+        "width": 660,
+        "color": 7
+      },
+      "id": "aa768076-62b3-4ddd-a3e5-68021467d4e8",
+      "name": "Sticky Note 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Parse with LlamaParse\nThe file is uploaded to LlamaParse, then its job status is checked every 10 seconds until it is done (or `max_poll_attempts` is reached). The three LlamaParse calls retry 3 times, 2 seconds apart.",
+        "height": 400,
+        "width": 1520,
+        "color": 7
+      },
+      "id": "03567be2-1216-4c5b-a00e-89eb5f97b526",
+      "name": "Sticky Note 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        640,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 3. Extract the fields\nThe parsed markdown goes to the **Information Extractor** (OpenAI) for vendor, invoice number, dates, tax, total and line items. **Normalize Record** cleans the values and checks the maths. A failed parse sends a Discord alert.",
+        "height": 760,
+        "width": 660,
+        "color": 7
+      },
+      "id": "d67aacca-8c08-435e-a826-8763b83919c2",
+      "name": "Sticky Note 4",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2180,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 4. Check, save, file away\nDuplicates (same vendor and invoice number) are skipped and moved to **Duplicates**. Records at or above the confidence threshold are saved as approved and moved to **Processed**; the rest are saved for review, moved to **Needs Review** and announced in Discord.",
+        "height": 840,
+        "width": 1540,
+        "color": 7
+      },
+      "id": "5c1f92df-b36a-49e5-a97d-5a37aa03cdac",
+      "name": "Sticky Note 5",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2860,
+        -140
+      ]
     }
   ],
   "connections": {
@@ -1468,7 +1557,8 @@
   },
   "active": false,
   "settings": {
-    "executionOrder": "v1"
+    "executionOrder": "v1",
+    "errorWorkflow": "pfErrorHandler05"
   },
   "pinData": {},
   "meta": {
