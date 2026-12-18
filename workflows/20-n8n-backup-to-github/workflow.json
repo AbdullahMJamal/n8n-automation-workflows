@@ -1,0 +1,618 @@
+{
+  "name": "20 n8n workflow backup to GitHub",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 20 n8n workflow backup to GitHub\nEvery night, every workflow on this n8n instance is saved to a GitHub repo as a JSON file. Only workflows that changed get a commit, with the message `backup: <workflow name> <date>`. Slack gets a summary.\n\nErrors go to **05 Global error handler**.",
+        "height": 480,
+        "width": 400,
+        "color": 4
+      },
+      "id": "9f58e1ab-b7d9-42ae-accd-5e6445ede7a2",
+      "name": "Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -460,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. Read from n8n\nThe **n8n** node lists all workflows through the n8n public API, then fetches each one in full.",
+        "height": 480,
+        "width": 480,
+        "color": 7
+      },
+      "id": "21742eba-f740-496f-a292-929ea8da32fc",
+      "name": "Note 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Clean for Git\nA **Code** node removes credential IDs (keeping the credential names), pinned data and fields that change on every save, so each file only changes when the workflow does.",
+        "height": 480,
+        "width": 280,
+        "color": 7
+      },
+      "id": "a4ff9bdd-e266-4e39-af55-f1610d43f4dd",
+      "name": "Note 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        460,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 3. Compare and commit\nThe current file is read from GitHub. **Not found** → create it. **Different** → update it. **Same** → skip. Each change is its own commit.",
+        "height": 640,
+        "width": 1180,
+        "color": 7
+      },
+      "id": "e92190ab-b177-4c2c-ab8c-5f65f4c41150",
+      "name": "Note 4",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        760,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 4. Summary\nCreated and updated files are combined into one Slack message. If nothing changed, nothing is posted.",
+        "height": 640,
+        "width": 680,
+        "color": 7
+      },
+      "id": "067f0626-9cf2-44a5-a43c-dcd104d19252",
+      "name": "Note 5",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1980,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 2
+            }
+          ]
+        }
+      },
+      "id": "c0efdb8b-a378-4f1a-a9aa-dcc87b0c868e",
+      "name": "Every day at 02:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "workflow",
+        "operation": "getAll",
+        "returnAll": true,
+        "filters": {}
+      },
+      "id": "2b8bd75b-73ac-4139-aedc-be407f37ab2f",
+      "name": "List all workflows",
+      "type": "n8n-nodes-base.n8n",
+      "typeVersion": 1,
+      "position": [
+        220,
+        260
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "resource": "workflow",
+        "operation": "get",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.id }}"
+        }
+      },
+      "id": "531e9b91-4832-447e-a788-bc1b75e095bb",
+      "name": "Get full workflow JSON",
+      "type": "n8n-nodes-base.n8n",
+      "typeVersion": 1,
+      "position": [
+        440,
+        260
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Prepares each workflow for Git:\n// - removes credential IDs (keeps the credential name so you know what to reconnect)\n// - removes pinned test data\n// - removes fields that change on every save (timestamps, version IDs, sharing info)\n//   so files only change when the workflow itself changes\n// - skips archived workflows\nconst slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'workflow';\n\nconst out = [];\nfor (const { json: wf } of $input.all()) {\n  if (wf.isArchived) continue;\n  const nodes = (wf.nodes ?? []).map((node) => {\n    const n = { ...node };\n    if (n.credentials) {\n      n.credentials = Object.fromEntries(Object.entries(n.credentials).map(([type, c]) => [type, { name: c?.name ?? '' }]));\n    }\n    return n;\n  });\n  const clean = {\n    id: wf.id,\n    name: wf.name,\n    nodes,\n    connections: wf.connections ?? {},\n    settings: wf.settings ?? {},\n    active: Boolean(wf.active),\n    tags: (wf.tags ?? []).map((t) => t.name ?? t),\n  };\n  out.push({\n    json: {\n      id: wf.id,\n      name: wf.name,\n      filePath: 'workflows/' + slug(wf.name) + '-' + wf.id + '.json',\n      content: JSON.stringify(clean, null, 2) + '\\n',\n    },\n  });\n}\nreturn out;"
+      },
+      "id": "7b98638a-68fe-41d9-af1b-674e42b71eea",
+      "name": "Clean workflow for backup",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "operation": "get",
+        "owner": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $env.GITHUB_OWNER }}"
+        },
+        "repository": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $env.GITHUB_REPO }}"
+        },
+        "filePath": "={{ $json.filePath }}",
+        "asBinaryProperty": true,
+        "binaryPropertyName": "data",
+        "additionalParameters": {
+          "reference": "={{ $env.GITHUB_BRANCH }}"
+        }
+      },
+      "id": "48a09755-266d-426d-a652-94e65b548745",
+      "name": "Get current file from GitHub",
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        260
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "text",
+        "binaryPropertyName": "data",
+        "destinationKey": "current",
+        "options": {}
+      },
+      "id": "96f5d334-323a-4682-a057-a870d87846ba",
+      "name": "Read file text",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        1100,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "d9277bc6-cfbe-4d23-a9ac-29fc9bd469eb",
+              "leftValue": "={{ $json.current.trim() === $('Clean workflow for backup').item.json.content.trim() }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {
+          "looseTypeValidation": true
+        }
+      },
+      "id": "0249c253-7bd1-4027-a85a-2c4e342fd03b",
+      "name": "Changed since last backup?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "operation": "edit",
+        "owner": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $env.GITHUB_OWNER }}"
+        },
+        "repository": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $env.GITHUB_REPO }}"
+        },
+        "filePath": "={{ $('Clean workflow for backup').item.json.filePath }}",
+        "binaryData": false,
+        "fileContent": "={{ $('Clean workflow for backup').item.json.content }}",
+        "commitMessage": "={{ 'backup: ' + $('Clean workflow for backup').item.json.name + ' ' + $now.toFormat('yyyy-MM-dd') }}",
+        "additionalParameters": {
+          "branch": {
+            "branch": "={{ $env.GITHUB_BRANCH }}"
+          }
+        }
+      },
+      "id": "8e74e1c2-545c-439b-af90-c0249d0f5058",
+      "name": "Update file in GitHub",
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        1560,
+        80
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {},
+      "id": "4684a302-498d-4c0c-aed4-fc25a20f6a64",
+      "name": "Unchanged - skip",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1560,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "operation": "create",
+        "owner": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $env.GITHUB_OWNER }}"
+        },
+        "repository": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $env.GITHUB_REPO }}"
+        },
+        "filePath": "={{ $('Clean workflow for backup').item.json.filePath }}",
+        "binaryData": false,
+        "fileContent": "={{ $('Clean workflow for backup').item.json.content }}",
+        "commitMessage": "={{ 'backup: ' + $('Clean workflow for backup').item.json.name + ' ' + $now.toFormat('yyyy-MM-dd') }}",
+        "additionalParameters": {
+          "branch": {
+            "branch": "={{ $env.GITHUB_BRANCH }}"
+          }
+        }
+      },
+      "id": "92825fbf-0d61-4c82-a66c-591878026a84",
+      "name": "Create file in GitHub",
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        1560,
+        440
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "68332ed5-f766-4d29-a533-ec0d5d0d1002",
+              "name": "name",
+              "value": "={{ $('Clean workflow for backup').item.json.name }}",
+              "type": "string"
+            },
+            {
+              "id": "d3c204b7-dd5d-4d58-a4c1-ad3ab54db888",
+              "name": "filePath",
+              "value": "={{ $('Clean workflow for backup').item.json.filePath }}",
+              "type": "string"
+            },
+            {
+              "id": "6a0a3252-bef7-4c60-a781-9ff76c565e59",
+              "name": "action",
+              "value": "updated",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ce20a69c-97d6-4826-adae-651b1aea2136",
+      "name": "Note updated",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1780,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "86ba7aff-ffa9-4ca7-a3bf-66dc42a72dc0",
+              "name": "name",
+              "value": "={{ $('Clean workflow for backup').item.json.name }}",
+              "type": "string"
+            },
+            {
+              "id": "7b07d9bc-f6a6-434b-a021-62dae410f2df",
+              "name": "filePath",
+              "value": "={{ $('Clean workflow for backup').item.json.filePath }}",
+              "type": "string"
+            },
+            {
+              "id": "7b8e4414-f09c-4272-ae68-480d66a74b34",
+              "name": "action",
+              "value": "created",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b2fb6756-54e4-405c-a33c-368fa72e6899",
+      "name": "Note created",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1780,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "numberInputs": 2
+      },
+      "id": "081733a6-b78b-40da-a764-25e6e8c72a60",
+      "name": "Collect changes",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.3,
+      "position": [
+        2000,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "changes",
+        "options": {}
+      },
+      "id": "49946be8-4592-45bf-aa28-796866699fca",
+      "name": "Bundle the changes",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        2220,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.SLACK_CHANNEL }}"
+        },
+        "text": "=:floppy_disk: *n8n backup to GitHub ({{ $env.GITHUB_OWNER }}/{{ $env.GITHUB_REPO }})*: {{ $json.changes.filter(c => c.action === 'created').length }} created, {{ $json.changes.filter(c => c.action === 'updated').length }} updated\n{{ $json.changes.map(c => (c.action === 'created' ? '➕ ' : '✏️ ') + c.name).join('\\n') }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "c7944188-e49b-4c68-a22e-d84b98ed396d",
+      "name": "Post backup summary to Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        2440,
+        260
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Every day at 02:00": {
+      "main": [
+        [
+          {
+            "node": "List all workflows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List all workflows": {
+      "main": [
+        [
+          {
+            "node": "Get full workflow JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get full workflow JSON": {
+      "main": [
+        [
+          {
+            "node": "Clean workflow for backup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean workflow for backup": {
+      "main": [
+        [
+          {
+            "node": "Get current file from GitHub",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get current file from GitHub": {
+      "main": [
+        [
+          {
+            "node": "Read file text",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create file in GitHub",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read file text": {
+      "main": [
+        [
+          {
+            "node": "Changed since last backup?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Changed since last backup?": {
+      "main": [
+        [
+          {
+            "node": "Update file in GitHub",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Unchanged - skip",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update file in GitHub": {
+      "main": [
+        [
+          {
+            "node": "Note updated",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create file in GitHub": {
+      "main": [
+        [
+          {
+            "node": "Note created",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Note updated": {
+      "main": [
+        [
+          {
+            "node": "Collect changes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Note created": {
+      "main": [
+        [
+          {
+            "node": "Collect changes",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Collect changes": {
+      "main": [
+        [
+          {
+            "node": "Bundle the changes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bundle the changes": {
+      "main": [
+        [
+          {
+            "node": "Post backup summary to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "pfErrorHandler05"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "id": "pfGithubBackup20"
+}

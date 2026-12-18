@@ -1,0 +1,18 @@
+{
+  "_note": "What 'Get full workflow JSON' returns for one workflow (trimmed, fictional). The credential id and pinData are removed before backup.",
+  "id": "abc123SampleWf01",
+  "name": "Sample: new lead alert",
+  "active": true,
+  "isArchived": false,
+  "createdAt": "2026-11-02T09:00:00.000Z",
+  "updatedAt": "2026-12-16T18:30:12.000Z",
+  "versionId": "7f9e0000-0000-4000-8000-000000000001",
+  "nodes": [
+    { "id": "n1", "name": "Receive lead", "type": "n8n-nodes-base.webhook", "typeVersion": 2.3, "position": [0, 0], "parameters": { "path": "lead", "httpMethod": "POST" } },
+    { "id": "n2", "name": "Alert team", "type": "n8n-nodes-base.slack", "typeVersion": 2.7, "position": [220, 0], "parameters": { "text": "New lead" }, "credentials": { "slackApi": { "id": "REAL_CREDENTIAL_ID_IS_REMOVED", "name": "Slack bot token" } } }
+  ],
+  "connections": { "Receive lead": { "main": [[{ "node": "Alert team", "type": "main", "index": 0 }]] } },
+  "settings": { "executionOrder": "v1" },
+  "pinData": { "Receive lead": [{ "json": { "test": true } }] },
+  "tags": [{ "id": "t1", "name": "sales" }]
+}
