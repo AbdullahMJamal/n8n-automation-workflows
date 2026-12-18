@@ -1,0 +1,9 @@
+{
+  "_note": "A Google Calendar event as returned by the Calendar node (trimmed). Put Name, Phone and Email lines in the description. Fictional details.",
+  "id": "evt_sample_001",
+  "status": "confirmed",
+  "summary": "Appointment: Sam Lee",
+  "description": "Name: Sam Lee\nPhone: +15555550100\nEmail: sam.lee@example.com\nReason: Check-up",
+  "start": { "dateTime": "2026-12-18T10:00:00-05:00" },
+  "end": { "dateTime": "2026-12-18T10:30:00-05:00" }
+}

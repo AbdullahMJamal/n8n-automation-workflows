@@ -1,0 +1,1247 @@
+{
+  "name": "17 Appointment reminders and no-show reducer",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 17 Appointment reminders and no-show reducer\nSends a reminder 24 hours before (SMS + email) and 2 hours before (SMS, only if not confirmed). Customers reply **C** to confirm or **R** to reschedule. The front desk gets a daily list of unconfirmed appointments.\n\n**Never twice:** every reminder is written to the **Reminders** tab *before* it is sent, and reminders already logged are skipped.\n\nErrors go to **05 Global error handler**.",
+        "height": 560,
+        "width": 400,
+        "color": 4
+      },
+      "id": "0d867d39-e044-4beb-afbc-5ba21b87d767",
+      "name": "Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -460,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. Hourly: find due reminders\nReads Google Calendar events in the next 25 hours. Put `Name:`, `Phone:` and `Email:` lines in each event description. A **Code** node compares the events with the log and picks the reminders that are due.",
+        "height": 560,
+        "width": 900,
+        "color": 7
+      },
+      "id": "8ecb0fc6-c6ae-4b25-ab29-580d39273258",
+      "name": "Note 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Log first, then send\nThe log row is written first (so a retry can never double-send), then the SMS and, for 24-hour reminders, the email.",
+        "height": 560,
+        "width": 1320,
+        "color": 7
+      },
+      "id": "f57c0dd8-781a-44bb-a80c-70024c3a5829",
+      "name": "Note 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        900,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 3. Customer replies by SMS\nPoint your Twilio number's **incoming message** webhook here. **C** marks the appointment confirmed. **R** marks it for rescheduling, texts the booking link and alerts the front desk. Anything else gets a short help message. Twilio gets its reply as TwiML.",
+        "height": 620,
+        "width": 1800,
+        "color": 7
+      },
+      "id": "1c77e196-89dd-4d4d-a6ea-99e5fa8129c8",
+      "name": "Note 4",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 4. Daily summary\nAt 17:00, tomorrow's appointments that are not confirmed are posted to Slack.",
+        "height": 340,
+        "width": 1100,
+        "color": 7
+      },
+      "id": "7bff6918-581d-4ed8-a1c9-992dcaa0bc5f",
+      "name": "Note 5",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        1240
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "fde28da2-8a75-40cc-a0aa-c9bc742a764b",
+      "name": "Every hour",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "calendar": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_CALENDAR_ID }}"
+        },
+        "returnAll": true,
+        "timeMin": "={{ $now }}",
+        "timeMax": "={{ $now.plus({ hours: 25 }) }}",
+        "options": {
+          "orderBy": "startTime"
+        }
+      },
+      "id": "b0ac6d90-8a2c-4859-a8cf-75de86a15a7b",
+      "name": "Get upcoming appointments",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.4,
+      "position": [
+        220,
+        240
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Reminders"
+        },
+        "options": {}
+      },
+      "id": "b80b1ba3-2e0c-4c53-aa6f-cbbb5daf434d",
+      "name": "Read reminder log",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        440,
+        240
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Decides which reminders are due this hour. Runs once for all items.\n// Contact details come from the event description lines \"Phone: ...\" and \"Email: ...\"\n// (or the first attendee's email). A reminder is only due if the Reminders log\n// does not already show it as sent, so nobody gets the same reminder twice.\nconst now = DateTime.now();\nconst log = new Map($('Read reminder log').all()\n  .filter((i) => i.json['Event ID'])\n  .map((i) => [String(i.json['Event ID']), i.json]));\n\nconst field = (text, label) => {\n  const m = String(text ?? '').match(new RegExp('^\\\\s*' + label + '\\\\s*:\\\\s*(.+)$', 'im'));\n  return m ? m[1].trim() : '';\n};\n\nconst out = [];\nfor (const item of $('Get upcoming appointments').all()) {\n  const ev = item.json;\n  if (!ev.id || ev.status === 'cancelled' || !ev.start?.dateTime) continue; // skip all-day and cancelled events\n  const start = DateTime.fromISO(ev.start.dateTime);\n  const hoursUntil = start.diff(now, 'hours').hours;\n  if (hoursUntil <= 0) continue;\n\n  const phone = field(ev.description, 'Phone');\n  if (!phone) continue; // reminders are sent by SMS, so a phone number is required\n  const email = field(ev.description, 'Email') || ev.attendees?.[0]?.email || '';\n  const name = field(ev.description, 'Name') || String(ev.summary ?? '').replace(/^appointment[:\\-\\s]*/i, '') || 'there';\n\n  const prev = log.get(String(ev.id)) ?? {};\n  const sent24 = Boolean(String(prev['Reminder 24h Sent At'] ?? '').trim());\n  const sent2 = Boolean(String(prev['Reminder 2h Sent At'] ?? '').trim());\n  const status = String(prev['Status'] ?? '').trim() || 'pending';\n\n  let kind = null;\n  if (hoursUntil <= 2 && !sent2 && status !== 'confirmed') kind = '2h';\n  else if (hoursUntil > 2 && hoursUntil <= 24 && !sent24) kind = '24h';\n  if (!kind) continue;\n\n  out.push({ json: {\n    eventId: String(ev.id), kind, name: name.split(' ')[0], fullName: name, phone, email,\n    start: start.toISO(), when: start.toFormat(\"cccc d LLLL 'at' h:mm a\"),\n    sent24At: prev['Reminder 24h Sent At'] ?? '', sent2At: prev['Reminder 2h Sent At'] ?? '', status,\n  } });\n}\nreturn out;"
+      },
+      "id": "3349ee31-6392-439d-ae7e-7594c711f4ec",
+      "name": "Pick reminders that are due",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Reminders"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Event ID": "={{ $json.eventId }}",
+            "Customer Name": "={{ $json.fullName }}",
+            "Phone": "={{ $json.phone }}",
+            "Email": "={{ $json.email }}",
+            "Start": "={{ $json.start }}",
+            "Reminder 24h Sent At": "={{ $json.kind === '24h' ? $now.toISO() : $json.sent24At }}",
+            "Reminder 2h Sent At": "={{ $json.kind === '2h' ? $now.toISO() : $json.sent2At }}",
+            "Status": "={{ $json.status }}"
+          },
+          "matchingColumns": [
+            "Event ID"
+          ],
+          "schema": [
+            {
+              "id": "Event ID",
+              "displayName": "Event ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Customer Name",
+              "displayName": "Customer Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Phone",
+              "displayName": "Phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Start",
+              "displayName": "Start",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Reminder 24h Sent At",
+              "displayName": "Reminder 24h Sent At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Reminder 2h Sent At",
+              "displayName": "Reminder 2h Sent At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "0fcc6998-a2af-41e3-a04a-3508199c5537",
+      "name": "Record reminder before sending",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        960,
+        240
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "7239d7bc-6384-40b5-ae76-3beffb844fb4",
+              "leftValue": "={{ $('Pick reminders that are due').item.json.kind }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "24h"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ea2ff73c-4a50-4174-a863-a20bf6a5b337",
+      "name": "24-hour or 2-hour?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1180,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "from": "={{ $env.TWILIO_FROM_NUMBER }}",
+        "to": "={{ $('Pick reminders that are due').item.json.phone }}",
+        "message": "=Hi {{ $('Pick reminders that are due').item.json.name }}, a reminder of your appointment with {{ $env.BUSINESS_NAME }} on {{ $('Pick reminders that are due').item.json.when }}. Reply C to confirm or R to reschedule.",
+        "options": {}
+      },
+      "id": "67426cae-c69c-4bcb-adcb-64fc457f0ffd",
+      "name": "Send 24-hour SMS",
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [
+        1420,
+        120
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "36d9bffe-b664-4eb2-a8e7-40bb0b12e1e8",
+              "leftValue": "={{ $('Pick reminders that are due').item.json.email }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d53eee02-98dc-4560-ada8-d8d2af3cba9c",
+      "name": "Has an email?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1640,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Pick reminders that are due').item.json.email }}",
+        "subject": "=Reminder: your appointment on {{ $('Pick reminders that are due').item.json.when }}",
+        "emailType": "text",
+        "message": "=Hi {{ $('Pick reminders that are due').item.json.name }},\n\nThis is a reminder of your appointment with {{ $env.BUSINESS_NAME }} on {{ $('Pick reminders that are due').item.json.when }}.\n\nTo confirm, reply C to our text message. To reschedule, reply R or book a new time here: {{ $env.BOOKING_URL }}\n\nSee you soon,\nThe {{ $env.BUSINESS_NAME }} team",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "15a3a983-9da5-45b3-a970-2edfe556051b",
+      "name": "Send 24-hour email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1860,
+        60
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "from": "={{ $env.TWILIO_FROM_NUMBER }}",
+        "to": "={{ $('Pick reminders that are due').item.json.phone }}",
+        "message": "=Hi {{ $('Pick reminders that are due').item.json.name }}, see you at {{ $('Pick reminders that are due').item.json.when }} at {{ $env.BUSINESS_NAME }}. Please reply C to confirm or R to reschedule.",
+        "options": {}
+      },
+      "id": "e147320b-649e-4e81-a17e-6c7c3a987e11",
+      "name": "Send 2-hour SMS",
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [
+        1420,
+        360
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "appointment-reply",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "0196b2c3-0e0a-4c30-a189-84d42757c5f1",
+      "name": "Customer replied by SMS",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        820
+      ],
+      "webhookId": "c36a2dbe-303c-41cb-a70a-e205bcda8f56"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "959fed87-2881-4111-ac82-d2c61257edef",
+              "name": "from",
+              "value": "={{ $json.body.From ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "dfabfd3e-5aae-4f24-a337-637464657b51",
+              "name": "answer",
+              "value": "={{ ($json.body.Body ?? '').trim().toUpperCase().charAt(0) }}",
+              "type": "string"
+            },
+            {
+              "id": "747e0d1e-7cfe-413b-a029-72a5f7e08be6",
+              "name": "text",
+              "value": "={{ $json.body.Body ?? '' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a5e94af3-07a1-4ec5-a534-21df18ff4035",
+      "name": "Read the reply",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        820
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Reminders"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Phone",
+              "lookupValue": "={{ $json.from }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d794f4bc-5e13-4ebf-a4d3-196a0c24f0ec",
+      "name": "Find their appointments",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        440,
+        820
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// The Reminders log can have several rows for one phone number.\n// Keep the next upcoming appointment; if there is none, say so.\nconst now = DateTime.now();\nconst rows = $input.all().map((i) => i.json)\n  .filter((r) => r['Event ID'] && DateTime.fromISO(String(r['Start'])) > now)\n  .sort((a, b) => String(a['Start']).localeCompare(String(b['Start'])));\nconst reply = $('Read the reply').first().json;\nreturn [{ json: { ...reply, found: rows.length > 0, appointment: rows[0] ?? null } }];"
+      },
+      "id": "35eebcdc-6990-46d7-af3a-c43399e196df",
+      "name": "Pick the next appointment",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        820
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "c8156345-72f7-4a13-a769-ac18b336d182",
+                    "leftValue": "={{ $json.found }}",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  },
+                  {
+                    "id": "1e82f09d-f342-4ffb-af99-247ef7427051",
+                    "leftValue": "={{ $json.answer }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "C"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Confirm"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "fce228fb-a199-422c-aa22-e5a23674fbfe",
+                    "leftValue": "={{ $json.found }}",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  },
+                  {
+                    "id": "2eeec5ae-efe8-4311-a06f-0e5540add883",
+                    "leftValue": "={{ $json.answer }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "R"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Reschedule"
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "Other"
+        }
+      },
+      "id": "f4bdde96-f68c-4b6e-a8b2-0221e11eae61",
+      "name": "What did they reply?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        880,
+        820
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Reminders"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Event ID": "={{ $('Pick the next appointment').item.json.appointment['Event ID'] }}",
+            "Status": "confirmed",
+            "Reply": "={{ $('Pick the next appointment').item.json.text }}",
+            "Replied At": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "Event ID"
+          ],
+          "schema": [
+            {
+              "id": "Event ID",
+              "displayName": "Event ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Reply",
+              "displayName": "Reply",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Replied At",
+              "displayName": "Replied At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "d1124c6e-4859-464a-aeb4-312403f64cf9",
+      "name": "Mark confirmed",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1120,
+        700
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "=<Response><Message>Thanks, your appointment is confirmed. See you then!</Message></Response>",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/xml"
+              }
+            ]
+          }
+        }
+      },
+      "id": "65775f87-4560-4cd5-aaa6-e2916fa1efd7",
+      "name": "Reply - confirmed",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1340,
+        700
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Reminders"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Event ID": "={{ $('Pick the next appointment').item.json.appointment['Event ID'] }}",
+            "Status": "reschedule",
+            "Reply": "={{ $('Pick the next appointment').item.json.text }}",
+            "Replied At": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "Event ID"
+          ],
+          "schema": [
+            {
+              "id": "Event ID",
+              "displayName": "Event ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Reply",
+              "displayName": "Reply",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Replied At",
+              "displayName": "Replied At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "8f9ac9cc-4cba-41d4-ac17-931c167b5a67",
+      "name": "Mark needs rescheduling",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1120,
+        900
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.SLACK_CHANNEL }}"
+        },
+        "text": "=:calendar: *Reschedule request* from {{ $('Pick the next appointment').item.json.appointment['Customer Name'] }} ({{ $('Pick the next appointment').item.json.from }}) for {{ DateTime.fromISO($('Pick the next appointment').item.json.appointment.Start).toFormat(\"ccc d LLL 'at' h:mm a\") }}. They have been sent the booking link.",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "adcc3628-53e2-4111-a14e-e62d478b46b0",
+      "name": "Alert front desk in Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        1340,
+        900
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "=<Response><Message>No problem. Pick a new time here: {{ $env.BOOKING_URL }} . Our team has also been told.</Message></Response>",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/xml"
+              }
+            ]
+          }
+        }
+      },
+      "id": "05ff1f98-1327-403e-ace6-880b382bfa37",
+      "name": "Reply with booking link",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1560,
+        900
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "=<Response><Message>Sorry, we could not match that. Reply C to confirm or R to reschedule your next appointment, or call us.</Message></Response>",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/xml"
+              }
+            ]
+          }
+        }
+      },
+      "id": "bf70be44-9b12-457e-a2ab-a51511a8658d",
+      "name": "Reply - how to answer",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1120,
+        1100
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 17
+            }
+          ]
+        }
+      },
+      "id": "753a9232-3573-4a59-a680-9deba53b90f7",
+      "name": "Every day at 17:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        1400
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Reminders"
+        },
+        "options": {}
+      },
+      "id": "7dea86fd-53ce-4f7d-a006-485db28a94c6",
+      "name": "Read reminder log for summary",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        220,
+        1400
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "70b61b08-aa22-420e-afe3-d8974aa4afbc",
+              "leftValue": "={{ DateTime.fromISO(String($json.Start)).toISODate() === $now.plus({ days: 1 }).toISODate() }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "c4cfc3a0-5a58-4e75-a7e7-5e2679a95c3d",
+              "leftValue": "={{ $json.Status ?? '' }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              },
+              "rightValue": "confirmed"
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "fba0dc69-6f74-4a7b-a7b2-41cebee570c3",
+      "name": "Tomorrow's unconfirmed",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.4,
+      "position": [
+        440,
+        1400
+      ]
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "appointments",
+        "options": {}
+      },
+      "id": "a1e2ca27-5968-40a6-a636-f92668ff23a2",
+      "name": "Bundle the list",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        660,
+        1400
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.SLACK_CHANNEL }}"
+        },
+        "text": "=:warning: *{{ $json.appointments.length }} appointment(s) tomorrow not confirmed yet:*\n{{ $json.appointments.map(a => '• ' + DateTime.fromISO(String(a.Start)).toFormat('h:mm a') + '  ' + a['Customer Name'] + '  ' + a.Phone + '  (' + (a.Status || 'pending') + ')').join('\\n') }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "136ed7f6-8c3b-4764-a48b-5207c4fccf1d",
+      "name": "Post unconfirmed list to Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        880,
+        1400
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Every hour": {
+      "main": [
+        [
+          {
+            "node": "Get upcoming appointments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get upcoming appointments": {
+      "main": [
+        [
+          {
+            "node": "Read reminder log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read reminder log": {
+      "main": [
+        [
+          {
+            "node": "Pick reminders that are due",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick reminders that are due": {
+      "main": [
+        [
+          {
+            "node": "Record reminder before sending",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record reminder before sending": {
+      "main": [
+        [
+          {
+            "node": "24-hour or 2-hour?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "24-hour or 2-hour?": {
+      "main": [
+        [
+          {
+            "node": "Send 24-hour SMS",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send 2-hour SMS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send 24-hour SMS": {
+      "main": [
+        [
+          {
+            "node": "Has an email?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has an email?": {
+      "main": [
+        [
+          {
+            "node": "Send 24-hour email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Customer replied by SMS": {
+      "main": [
+        [
+          {
+            "node": "Read the reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the reply": {
+      "main": [
+        [
+          {
+            "node": "Find their appointments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find their appointments": {
+      "main": [
+        [
+          {
+            "node": "Pick the next appointment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick the next appointment": {
+      "main": [
+        [
+          {
+            "node": "What did they reply?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "What did they reply?": {
+      "main": [
+        [
+          {
+            "node": "Mark confirmed",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark needs rescheduling",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply - how to answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark confirmed": {
+      "main": [
+        [
+          {
+            "node": "Reply - confirmed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark needs rescheduling": {
+      "main": [
+        [
+          {
+            "node": "Alert front desk in Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert front desk in Slack": {
+      "main": [
+        [
+          {
+            "node": "Reply with booking link",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every day at 17:00": {
+      "main": [
+        [
+          {
+            "node": "Read reminder log for summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read reminder log for summary": {
+      "main": [
+        [
+          {
+            "node": "Tomorrow's unconfirmed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tomorrow's unconfirmed": {
+      "main": [
+        [
+          {
+            "node": "Bundle the list",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bundle the list": {
+      "main": [
+        [
+          {
+            "node": "Post unconfirmed list to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "pfErrorHandler05"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "id": "pfApptReminder17"
+}

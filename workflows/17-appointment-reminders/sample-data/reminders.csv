@@ -1,0 +1,2 @@
+Event ID,Customer Name,Phone,Email,Start,Reminder 24h Sent At,Reminder 2h Sent At,Status,Reply,Replied At
+evt_sample_001,Sam Lee,+15555550100,sam.lee@example.com,2026-12-18T10:00:00.000-05:00,2026-12-17T10:05:00.000-05:00,,pending,,
