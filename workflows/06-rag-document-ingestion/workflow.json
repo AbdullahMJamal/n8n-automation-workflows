@@ -1,0 +1,263 @@
+{
+  "name": "06 RAG document ingestion",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 06 RAG document ingestion\nEvery new file in a Google Drive folder is split into chunks, turned into embeddings and stored in Supabase, ready for **07 RAG chat with citations**.\n\nRun `setup.sql` in Supabase once before the first file.\n\nErrors go to **05 Global error handler**.",
+        "height": 440,
+        "width": 360,
+        "color": 4
+      },
+      "id": "670cf79b-2b3b-47bb-aec0-56ef98c36541",
+      "name": "Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -420,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. New file\nThe folder is checked every minute. Google Docs are converted to PDF on download so every file keeps page numbers.",
+        "height": 440,
+        "width": 500,
+        "color": 7
+      },
+      "id": "5808a972-ac5d-4a63-a5f5-033567f02ad7",
+      "name": "Note 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Chunk, embed, store\nThe Default Data Loader reads the file and adds `file_name`, `file_id` and `file_url` to every chunk. For PDFs it also records the page in `loc.pageNumber`. Chunks are 1,000 characters with 150 overlap, embedded with OpenAI `text-embedding-3-small` (1,536 dimensions) and inserted into the `documents` table.",
+        "height": 640,
+        "width": 700,
+        "color": 7
+      },
+      "id": "9cd0346c-0b02-4e76-aa38-4558fc81826a",
+      "name": "Note 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        500,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "triggerOn": "specificFolder",
+        "folderToWatch": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.RAG_DRIVE_FOLDER_ID }}"
+        },
+        "event": "fileCreated",
+        "options": {}
+      },
+      "id": "b62e6ebd-1971-416f-a433-30a39f2322cc",
+      "name": "New file in knowledge folder",
+      "type": "n8n-nodes-base.googleDriveTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.id }}"
+        },
+        "options": {
+          "googleFileConversion": {
+            "conversion": {
+              "docsToFormat": "application/pdf"
+            }
+          }
+        }
+      },
+      "id": "d1447ea9-190d-4fab-affe-14037ad99949",
+      "name": "Download file",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        240,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "tableName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "documents",
+          "cachedResultName": "documents"
+        },
+        "options": {
+          "queryName": "match_documents"
+        }
+      },
+      "id": "2d3747ae-83c4-4886-aac0-33a1e5262378",
+      "name": "Insert chunks into Supabase",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreSupabase",
+      "typeVersion": 1.4,
+      "position": [
+        640,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "model": "text-embedding-3-small",
+        "options": {}
+      },
+      "id": "7bc4a862-001d-485f-aace-6cafead6b5db",
+      "name": "OpenAI embeddings",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        560,
+        540
+      ]
+    },
+    {
+      "parameters": {
+        "dataType": "binary",
+        "loader": "auto",
+        "textSplittingMode": "custom",
+        "options": {
+          "splitPages": true,
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "file_name",
+                "value": "={{ $('New file in knowledge folder').item.json.name }}"
+              },
+              {
+                "name": "file_id",
+                "value": "={{ $('New file in knowledge folder').item.json.id }}"
+              },
+              {
+                "name": "file_url",
+                "value": "={{ $('New file in knowledge folder').item.json.webViewLink ?? '' }}"
+              }
+            ]
+          }
+        }
+      },
+      "id": "249502c3-1d6a-44fd-a3ea-f336cd7cb34b",
+      "name": "Load file with metadata",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        780,
+        540
+      ]
+    },
+    {
+      "parameters": {
+        "chunkSize": 1000,
+        "chunkOverlap": 150,
+        "options": {}
+      },
+      "id": "7fd66757-81f9-4dd4-a57e-4a0a16b8d110",
+      "name": "Split into chunks",
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        860,
+        740
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "New file in knowledge folder": {
+      "main": [
+        [
+          {
+            "node": "Download file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download file": {
+      "main": [
+        [
+          {
+            "node": "Insert chunks into Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI embeddings": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Insert chunks into Supabase",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load file with metadata": {
+      "ai_document": [
+        [
+          {
+            "node": "Insert chunks into Supabase",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split into chunks": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Load file with metadata",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "pfErrorHandler05"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "id": "pfRagIngestion06"
+}
