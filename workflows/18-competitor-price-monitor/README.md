@@ -5,7 +5,7 @@ Checks competitor prices every day and alerts you when they move.
 *Add canvas screenshot: save it as `workflow.png` in this folder.*
 
 ## Status
-Built and used
+Template / demo
 
 > **Public pages only.** Only check pages that are publicly available without logging in. Read and respect each site's terms of service and `robots.txt`. Keep it slow and light: this workflow fetches one page at a time with a pause, checks each product once a day, and stores results so pages are not fetched again for the same day (that is the cache). Stop monitoring any site that asks you to.
 

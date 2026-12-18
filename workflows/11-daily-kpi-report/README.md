@@ -5,7 +5,7 @@ Sends a 5-line summary of yesterday's numbers every morning at 8.
 *Add canvas screenshot: save it as `workflow.png` in this folder.*
 
 ## Status
-Built and used
+Template / demo
 
 ## What it does
 1. Every day at 8:00, n8n reads the **Daily KPIs** tab in Google Sheets.

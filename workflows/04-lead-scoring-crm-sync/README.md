@@ -5,7 +5,7 @@ Scores every new lead in seconds and flags the hot ones.
 *Add canvas screenshot: save it as `workflow.png` in this folder.*
 
 ## Status
-Built and used
+Template / demo
 
 ## What it does
 1. A new lead arrives from your form, ads or another tool.
