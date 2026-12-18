@@ -1,0 +1,232 @@
+{
+  "name": "07 RAG chat with citations",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 07 RAG chat with citations\nA chat assistant that answers only from the documents loaded by **06 RAG document ingestion**, cites the file and page, and says \"I don't know\" when the answer is not there.\n\nErrors go to **05 Global error handler**.",
+        "height": 420,
+        "width": 360,
+        "color": 4
+      },
+      "id": "e4a0599f-9997-4337-a6ec-6bd1ccc14e54",
+      "name": "Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -420,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. Chat in\nThe Chat Trigger is **public** with the hosted chat page. The same URL also accepts a POST with `action`, `sessionId` and `chatInput`, so a website or app can call it like a webhook.",
+        "height": 420,
+        "width": 360,
+        "color": 7
+      },
+      "id": "506dd018-d637-4d9b-adde-e5a1bf6e7d4b",
+      "name": "Note 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Answer with sources\nThe agent must search the Supabase `documents` table (top 5 chunks, with metadata) before answering. Simple Memory keeps the last 6 turns per chat session.",
+        "height": 680,
+        "width": 760,
+        "color": 7
+      },
+      "id": "b76bdf9b-427b-42dc-a3c8-5ab998bdace1",
+      "name": "Note 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        360,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "public": true,
+        "mode": "hostedChat",
+        "initialMessages": "Hi! Ask me anything about our documents.",
+        "options": {
+          "title": "Ask our documents",
+          "subtitle": "Answers come only from our own files, with sources.",
+          "inputPlaceholder": "Type your question...",
+          "responseMode": "lastNode"
+        }
+      },
+      "id": "fc812878-7eb1-4671-a314-7b2316d922a6",
+      "name": "When chat message received",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "469db56a-2e81-4fd7-a3cf-e2d2c48796e1"
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "=You answer questions for {{ $env.BUSINESS_NAME }} using ONLY the company documents.\n\nRules:\n1. Always use the company documents search tool before answering.\n2. Answer only from what the tool returns. Do not use outside knowledge.\n3. After each fact, cite the source as [file name, page N] using the file_name and loc.pageNumber metadata. If a chunk has no page number, cite [file name].\n4. If the documents do not contain the answer, reply exactly: \"I don't know. I couldn't find that in our documents.\" Do not guess.\n5. Keep answers short and in plain language.",
+          "maxIterations": 5
+        }
+      },
+      "id": "6e94a29c-69ca-4d33-a8c5-2b0fdb1c11c2",
+      "name": "Answer from documents",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        460,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-5-mini",
+          "cachedResultName": "gpt-5-mini"
+        },
+        "options": {}
+      },
+      "id": "7de81e56-7c46-45d7-aaaa-9a27a7464ca3",
+      "name": "OpenAI chat model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        380,
+        540
+      ]
+    },
+    {
+      "parameters": {
+        "contextWindowLength": 6
+      },
+      "id": "8506ed18-94da-4e57-ac55-89d992292ace",
+      "name": "Chat memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        540,
+        540
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Searches the company documents. Input: a short search query. Returns matching text chunks with file_name and loc.pageNumber metadata for citations.",
+        "tableName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "documents",
+          "cachedResultName": "documents"
+        },
+        "topK": 5,
+        "includeDocumentMetadata": true,
+        "options": {
+          "queryName": "match_documents"
+        }
+      },
+      "id": "a3f6f3fc-b68b-4895-a29d-f1447f47512a",
+      "name": "Search company documents",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreSupabase",
+      "typeVersion": 1.4,
+      "position": [
+        760,
+        540
+      ]
+    },
+    {
+      "parameters": {
+        "model": "text-embedding-3-small",
+        "options": {}
+      },
+      "id": "8fffcf10-4847-412c-a384-9397a9e44b79",
+      "name": "OpenAI embeddings",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        840,
+        760
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "Answer from documents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI chat model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Answer from documents",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chat memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Answer from documents",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search company documents": {
+      "ai_tool": [
+        [
+          {
+            "node": "Answer from documents",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI embeddings": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Search company documents",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "pfErrorHandler05"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "id": "pfRagChat0000007"
+}

@@ -1,0 +1,5 @@
+{
+  "action": "sendMessage",
+  "sessionId": "test-session-2",
+  "chatInput": "Do you have free parking?"
+}
