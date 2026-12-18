@@ -1,0 +1,501 @@
+{
+  "name": "04 Lead scoring and CRM sync",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 04 Lead scoring and CRM sync\nNew leads are enriched from their own website, scored 1 to 10 by AI with a reason, saved to HubSpot, and hot leads (8+) are posted to Slack.\n\nErrors go to **05 Global error handler**.",
+        "height": 400,
+        "width": 360,
+        "color": 4
+      },
+      "id": "fdedd505-296f-47b3-acb4-689c4184e35a",
+      "name": "Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -420,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. Receive and tidy\nThe webhook replies straight away so the form is never kept waiting. Names, emails and website addresses are cleaned up.",
+        "height": 400,
+        "width": 500,
+        "color": 7
+      },
+      "id": "31c3ac83-7a0a-4b94-a195-e8ac1497b99e",
+      "name": "Note 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Enrich from the website\nThe company homepage is fetched and its title, description and visible text are pulled out. If the site is down or there is no website, these steps **continue on fail** and the lead is still scored.",
+        "height": 400,
+        "width": 480,
+        "color": 7
+      },
+      "id": "ab02dd3c-2bfc-442a-acda-85f4c2444858",
+      "name": "Note 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        500,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 3. Score, sync, alert\nClaude scores the lead against the ideal-customer description. HubSpot is upserted by email (custom properties `lead_score` and `lead_score_reason`). Leads scoring 8 or more go to Slack.",
+        "height": 560,
+        "width": 1000,
+        "color": 7
+      },
+      "id": "8cb0f10b-5bf3-4aa6-a990-f9acaa1feb1f",
+      "name": "Note 4",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1020,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "new-lead",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "dd29faa8-0ab0-4b0e-a9eb-e4f1fb4b2508",
+      "name": "Receive new lead",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "ddb8993a-8eea-4975-aebc-79ade604dade"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "83370bbf-82e5-46cb-a219-d557f903aa25",
+              "name": "firstName",
+              "value": "={{ ($json.body.name ?? '').trim().split(' ')[0] }}",
+              "type": "string"
+            },
+            {
+              "id": "97a14562-682e-4981-aa40-86bc2468c5f5",
+              "name": "lastName",
+              "value": "={{ ($json.body.name ?? '').trim().split(' ').slice(1).join(' ') }}",
+              "type": "string"
+            },
+            {
+              "id": "14d3dbfd-8cbe-4f4b-a4c9-0d11a716d1db",
+              "name": "email",
+              "value": "={{ ($json.body.email ?? '').trim().toLowerCase() }}",
+              "type": "string"
+            },
+            {
+              "id": "83f5a4b0-9396-417c-ae10-3d89073db38e",
+              "name": "company",
+              "value": "={{ ($json.body.company ?? '').trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "e6eb1f48-6ccb-44d0-a12e-f561561f450b",
+              "name": "website",
+              "value": "={{ ($json.body.website ?? '').trim() ? (($json.body.website.trim().startsWith('http') ? '' : 'https://') + $json.body.website.trim()) : '' }}",
+              "type": "string"
+            },
+            {
+              "id": "1a0b21db-cb99-4013-a091-9d41793e3c68",
+              "name": "message",
+              "value": "={{ ($json.body.message ?? '').trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "e94c55b3-5518-4808-a7ee-752e7e4ee1fe",
+              "name": "source",
+              "value": "={{ $json.body.source ?? 'webhook' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e6080c57-a42b-464f-a256-81352b29aef5",
+      "name": "Clean lead fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.website }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text",
+              "outputPropertyName": "html"
+            }
+          },
+          "timeout": 15000
+        }
+      },
+      "id": "b5e737e5-c402-463f-a89d-ad99a4b3a59b",
+      "name": "Fetch company website",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        560,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "extractHtmlContent",
+        "dataPropertyName": "html",
+        "extractionValues": {
+          "values": [
+            {
+              "key": "pageTitle",
+              "cssSelector": "title",
+              "returnValue": "text",
+              "returnArray": false
+            },
+            {
+              "key": "metaDescription",
+              "cssSelector": "meta[name=\"description\"]",
+              "returnValue": "attribute",
+              "attribute": "content",
+              "returnArray": false
+            },
+            {
+              "key": "bodyText",
+              "cssSelector": "body",
+              "returnValue": "text",
+              "skipSelectors": "script, style, nav, footer, noscript, svg",
+              "returnArray": false
+            }
+          ]
+        },
+        "options": {
+          "trimValues": true,
+          "cleanUpText": true
+        }
+      },
+      "id": "b5709aeb-dc68-43aa-a13d-aa20e5399778",
+      "name": "Pull text from website",
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.3,
+      "position": [
+        780,
+        300
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Score this lead.\n\nName: {{ $('Clean lead fields').item.json.firstName }} {{ $('Clean lead fields').item.json.lastName }}\nEmail: {{ $('Clean lead fields').item.json.email }}\nCompany: {{ $('Clean lead fields').item.json.company }}\nWebsite: {{ $('Clean lead fields').item.json.website }}\nTheir message: {{ $('Clean lead fields').item.json.message }}\n\nWebsite title: {{ $json.pageTitle ?? 'not available' }}\nWebsite description: {{ $json.metaDescription ?? 'not available' }}\nWebsite text (first 3,000 characters): {{ ($json.bodyText ?? 'not available').slice(0, 3000) }}",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "type": "SystemMessagePromptTemplate",
+              "message": "=You qualify inbound leads for {{ $env.BUSINESS_NAME }}. Our ideal customer: {{ $env.IDEAL_CUSTOMER_PROFILE }}.\nScore each lead from 1 (poor fit) to 10 (ideal) using only the information given. Personal email domains, vague messages and missing websites lower the score. Clear budget, timeline or a strong match to the ideal customer raise it. Never invent facts about the company."
+            }
+          ]
+        }
+      },
+      "id": "9f746f94-b283-48d8-a670-27f580eabaaa",
+      "name": "Score lead with Claude",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1080,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "claude-sonnet-5-5",
+          "cachedResultName": "Claude Sonnet 5.5"
+        },
+        "options": {
+          "maxTokensToSample": 400,
+          "temperature": 0.2
+        }
+      },
+      "id": "491309e0-2855-47eb-a902-364bf39df0c9",
+      "name": "Claude chat model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        1000,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"score\": {\n      \"type\": \"integer\",\n      \"minimum\": 1,\n      \"maximum\": 10,\n      \"description\": \"1 = poor fit, 10 = ideal customer\"\n    },\n    \"reason\": {\n      \"type\": \"string\",\n      \"description\": \"One or two sentences explaining the score\"\n    },\n    \"companySummary\": {\n      \"type\": \"string\",\n      \"description\": \"What the company does, from the website. Empty if unknown.\"\n    }\n  },\n  \"required\": [\n    \"score\",\n    \"reason\"\n  ]\n}"
+      },
+      "id": "5fded04c-a4bd-4be0-a2d3-edd840ef0eea",
+      "name": "Parse score",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1160,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "appToken",
+        "resource": "contact",
+        "operation": "upsert",
+        "email": "={{ $('Clean lead fields').item.json.email }}",
+        "additionalFields": {
+          "firstName": "={{ $('Clean lead fields').item.json.firstName }}",
+          "lastName": "={{ $('Clean lead fields').item.json.lastName }}",
+          "companyName": "={{ $('Clean lead fields').item.json.company }}",
+          "websiteUrl": "={{ $('Clean lead fields').item.json.website }}",
+          "message": "={{ $('Clean lead fields').item.json.message }}",
+          "customPropertiesUi": {
+            "customPropertiesValues": [
+              {
+                "property": "lead_score",
+                "value": "={{ $json.output.score }}"
+              },
+              {
+                "property": "lead_score_reason",
+                "value": "={{ $json.output.reason }}"
+              }
+            ]
+          }
+        },
+        "options": {}
+      },
+      "id": "6edd56e2-baa1-44a0-a768-609ea0b8b339",
+      "name": "Upsert contact in HubSpot",
+      "type": "n8n-nodes-base.hubspot",
+      "typeVersion": 2.3,
+      "position": [
+        1380,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "5c19c781-3a86-42e7-af19-9bba7bba0184",
+              "leftValue": "={{ $('Score lead with Claude').item.json.output.score }}",
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              },
+              "rightValue": 8
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ef1bfda9-7980-402a-abce-bcf8eec0dfdd",
+      "name": "Score 8 or higher?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1600,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.SLACK_CHANNEL }}"
+        },
+        "text": "=:fire: *Hot lead ({{ $('Score lead with Claude').item.json.output.score }}/10):* {{ $('Clean lead fields').item.json.firstName }} {{ $('Clean lead fields').item.json.lastName }} from {{ $('Clean lead fields').item.json.company }}\n*Email:* {{ $('Clean lead fields').item.json.email }}\n*Website:* {{ $('Clean lead fields').item.json.website }}\n*Why:* {{ $('Score lead with Claude').item.json.output.reason }}\n*They said:* {{ $('Clean lead fields').item.json.message }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "cf8b52d0-cb9c-48ab-a8d7-8d204271c2dc",
+      "name": "Post hot-lead alert to Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        1840,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {},
+      "id": "06e0ce4d-2baf-4aec-a4ca-6d9c6f180823",
+      "name": "Not a hot lead",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1840,
+        420
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Receive new lead": {
+      "main": [
+        [
+          {
+            "node": "Clean lead fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean lead fields": {
+      "main": [
+        [
+          {
+            "node": "Fetch company website",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch company website": {
+      "main": [
+        [
+          {
+            "node": "Pull text from website",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pull text from website": {
+      "main": [
+        [
+          {
+            "node": "Score lead with Claude",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Score lead with Claude": {
+      "main": [
+        [
+          {
+            "node": "Upsert contact in HubSpot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert contact in HubSpot": {
+      "main": [
+        [
+          {
+            "node": "Score 8 or higher?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Score 8 or higher?": {
+      "main": [
+        [
+          {
+            "node": "Post hot-lead alert to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Not a hot lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude chat model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Score lead with Claude",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse score": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Score lead with Claude",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "pfErrorHandler05"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "id": "pfLeadScoring004"
+}
