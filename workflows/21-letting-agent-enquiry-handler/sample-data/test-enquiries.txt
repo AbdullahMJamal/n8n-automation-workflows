@@ -1,0 +1,30 @@
+TEST EMAILS - send each one from a DIFFERENT email address (for example a spare personal inbox) TO the test agency inbox.
+Then make sure it gets the label website-enquiries (your Gmail filter, or add the label by hand).
+
+1) LANDLORD LEAD  -> expect: auto-reply + row in sheet + instant "New landlord lead" alert
+Subject: Rental valuation please
+Hi, I own a two bed flat in M20 4AB that I want to let out. Could you give me a rental valuation and explain your management fees? Thanks, Priya Shah 07700 900123
+
+2) URGENT REPAIR  -> expect: auto-reply with 999 / gas safety wording + urgent row + "URGENT repair" alert
+Subject: Boiler leaking
+Water is leaking from the boiler at 12 Wilmslow Road M14 5XY and we have no hot water. Aisha
+
+3) VIEWING  -> expect: auto-reply asking for times + row, NO alert
+Subject: Is 14 Park Road still available?
+Hi, can I arrange a viewing of 14 Park Road this week? Tom 07911 123456
+
+4) TENANT  -> expect: auto-reply asking budget/areas + row, NO alert
+Subject: Looking for a 2 bed
+Hello, I'm looking for a 2 bedroom flat in Didsbury, budget around 1,100 pcm, moving in December.
+
+5) OUT OF OFFICE  -> expect: NOTHING sent, NOTHING logged
+Subject: Automatic reply: Out of office
+I am away until Monday.
+
+6) AFTER HOURS  -> send any of the above on a Saturday or after 17:30 UK time
+expect: reply says the office is closed and when it reopens.
+
+MANUAL CHECKS
+- Run the "Morning Summary Schedule" node by hand -> summary email lists rows still marked New.
+- Run the "Weekly Report Schedule" node by hand -> weekly report email arrives.
+- Rename the sheet tab, send test 3 -> the Error Alert email should arrive. Rename it back.

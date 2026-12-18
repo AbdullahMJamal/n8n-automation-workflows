@@ -1,0 +1,1250 @@
+{
+  "name": "Letting Agent Enquiry Handler v3.1",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Letting Agent Enquiry Handler\n**What it does:** every website enquiry gets a polite reply within a minute, is sorted by type, and lands as one row in a Google Sheet. Landlord leads and urgent repairs are emailed to the team instantly. At 8am the team gets a list of everything still marked New, and every Monday a weekly report.\n\n### Set up (about 30 minutes)\n1. In Gmail, make a label `website-enquiries`. Add a Gmail filter that applies it to the emails your website form sends you.\n2. Make a Google Sheet with a tab named `Enquiries` and these headers in row 1: received_at, received_uk, name, email, phone, enquiry_type, urgent, postcode, subject, message, auto_reply, status, assigned_to, reply_due_by, reply_due_iso, gmail_thread_id, notes\n3. Add Gmail and Google Sheets credentials. Replace `YOUR_SHEET_ID` with your Sheet in the three Google Sheets nodes (Log, Read Open, Read All).\n4. Edit the **Config** node (agency name, hours, own domains, who gets alerts, wording).\n5. Click **Test with sample enquiry**. Check the row and the reply.\n6. Workflow settings: the Error workflow is *05 Global error handler*. If you only use this workflow, import `error-alert-workflow.json` and pick that one instead.\n7. Click **Publish**. Test once with a real form submission before telling the client it is live.\n\n### Rules built in\n- Never replies to portal emails (Rightmove, Zoopla, etc.). Those get logged only.\n- Never replies to out-of-office, bounce or no-reply mail.\n- Never replies if it cannot find the enquirer's own email address.\n- Urgent repair words are flagged and the reply includes safety wording.",
+        "height": 736,
+        "width": 764,
+        "color": 6
+      },
+      "id": "3dfddb83-4e17-4aec-8b64-855f6f398f22",
+      "name": "Setup Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1344,
+        -144
+      ]
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "simple": false,
+        "filters": {
+          "q": "label:website-enquiries"
+        },
+        "options": {}
+      },
+      "id": "47b429dc-0e18-4bb7-8f48-77bcc5c11ac3",
+      "name": "Gmail Trigger",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -352,
+        32
+      ],
+      "notesInFlow": true,
+      "notes": "CONFIGURE: Gmail credential. Picks up new emails that carry the website-enquiries label. Click Fetch Test Event once and check the field names match the Parse Enquiry node."
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "bc20ed01-ec6f-4eb4-b66b-f26c5365e3c9",
+      "name": "Morning Summary Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -352,
+        368
+      ],
+      "notesInFlow": true,
+      "notes": "8am Monday to Friday (UK time, set in workflow settings)."
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "2f126775-cc83-4e58-a72d-7b3fbd98f5a9",
+              "name": "threadId",
+              "value": "test-thread",
+              "type": "string"
+            },
+            {
+              "id": "b32fea71-a4ac-4932-b9f1-0e5747daacb5",
+              "name": "subject",
+              "value": "Rental valuation please",
+              "type": "string"
+            },
+            {
+              "id": "291310c7-fce3-4676-ab40-ebcd1903ede2",
+              "name": "from",
+              "value": "wordpress@website-forms.example.com",
+              "type": "string"
+            },
+            {
+              "id": "dafcb19b-1290-4572-a728-1afedf67880a",
+              "name": "text",
+              "value": "Name: Priya Shah\nEmail: priya.shah@example.com\nPhone: 07700 900123\nMessage: Hi, I own a two bed flat in M20 4AB which I am looking to let out. Could someone give me a rental valuation and tell me about your management service? Thanks",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "bae8779c-5f95-4e4f-a9fd-8cbdc63ccd40",
+      "name": "Test with Sample Enquiry",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -352,
+        -240
+      ],
+      "notesInFlow": true,
+      "notes": "Sample enquiry. Click Run Test, then Execute workflow. Put a real inbox (not the one connected to n8n) on the Email line to see the customer reply arrive."
+    },
+    {
+      "parameters": {},
+      "id": "42972065-c04e-49ec-aaa2-09b30db058d1",
+      "name": "Run Test",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -576,
+        -240
+      ],
+      "notesInFlow": true,
+      "notes": "Click Execute workflow to run the sample enquiry through the whole flow."
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ac9cfcd8-9754-4d9b-a5e0-52df90f00cbd",
+              "name": "agency_name",
+              "value": "Acme Lettings",
+              "type": "string"
+            },
+            {
+              "id": "5ea64fbb-b01b-4c7c-b919-3df85957a71c",
+              "name": "signoff",
+              "value": "The Lettings Team",
+              "type": "string"
+            },
+            {
+              "id": "3d8f8021-3503-4b16-a23e-9c103f320ffe",
+              "name": "phone",
+              "value": "0161 496 0000",
+              "type": "string"
+            },
+            {
+              "id": "2c5ba704-5ad1-4032-bf67-a6370d6c2427",
+              "name": "reply_from_name",
+              "value": "Acme Lettings",
+              "type": "string"
+            },
+            {
+              "id": "4bedafbd-a70b-4883-8403-abbd057a97e2",
+              "name": "agent_email",
+              "value": "lettings@acme-lettings.example.com",
+              "type": "string"
+            },
+            {
+              "id": "e5582fcd-db10-40fd-aad1-b860e9c81d63",
+              "name": "own_domains",
+              "value": "acme-lettings.example.com",
+              "type": "string"
+            },
+            {
+              "id": "bec3845b-a21a-4031-911d-9b5bfcbd1e4b",
+              "name": "portal_words",
+              "value": "rightmove,zoopla,onthemarket,openrent,spareroom,primelocation",
+              "type": "string"
+            },
+            {
+              "id": "55f9a958-2b8f-49fa-ae36-44cbef1793ae",
+              "name": "open_time",
+              "value": "09:00",
+              "type": "string"
+            },
+            {
+              "id": "d37cd7d1-1ecd-493e-a085-8510a6d7457c",
+              "name": "close_time",
+              "value": "17:30",
+              "type": "string"
+            },
+            {
+              "id": "bc2a038d-4e57-476b-9fe8-efd92391c93f",
+              "name": "open_days",
+              "value": "1,2,3,4,5",
+              "type": "string"
+            },
+            {
+              "id": "bab15f80-2d18-4683-af07-769c7adbf7bd",
+              "name": "response_promise",
+              "value": "within one working day",
+              "type": "string"
+            },
+            {
+              "id": "448559f5-f44c-460e-9cb4-39bfe3cae866",
+              "name": "sheet_url",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "0ac58c96-1419-4fd5-9d5b-240f8660b7cd",
+              "name": "alert_on",
+              "value": "urgent,landlord",
+              "type": "string"
+            },
+            {
+              "id": "734ba48f-9346-4635-973f-607ad034fda9",
+              "name": "report_cc",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "67166d5b-f870-4fdd-a3dd-8ab79674ceb2",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -96,
+        144
+      ],
+      "notesInFlow": true,
+      "notes": "EDIT BEFORE GOING LIVE. Agency name, phone, who gets the 8am summary, your own email domain(s), opening hours (24h, UK time), open_days (1=Mon ... 7=Sun), and how quickly you really reply. Only promise what the team can keep."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "dafb8bfb-5638-4baa-8c22-941e5b6eb566",
+              "leftValue": "={{ !!$json.threadId }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a2eef1b0-d866-4bd9-b459-12c2ca3ff7eb",
+      "name": "Is Enquiry Email?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        128,
+        144
+      ],
+      "notesInFlow": true,
+      "notes": "True = a new email to process. False = the 8am schedule, which goes to the summary branch."
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Reads the email, finds the enquirer, classifies it, decides whether a reply is safe, and writes the reply text.\nconst cfg = $('Config').first().json;\nconst j = $json;\nconst first = (...v) => v.find(x => x && String(x).trim()) || '';\nconst emailRe = /[A-Za-z0-9._%+'-]+@[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)+/;\nconst addrOf = (x) => {\n  if (!x) return '';\n  if (Array.isArray(x)) return addrOf(x[0]);\n  if (typeof x === 'string') { const m = x.match(emailRe); return m ? m[0].toLowerCase() : ''; }\n  if (x.value) return addrOf(x.value);\n  if (x.address) return String(x.address).toLowerCase();\n  return '';\n};\nconst nameOf = (x) => {\n  if (!x) return '';\n  if (Array.isArray(x)) return nameOf(x[0]);\n  if (typeof x === 'string') { const m = x.match(/^\\s*\"?([^\"<]+?)\"?\\s*</); return m ? m[1].trim() : ''; }\n  if (x.value) return nameOf(x.value);\n  return x.name ? String(x.name).trim() : '';\n};\nconst stripHtml = (h) => String(h || '').replace(/<style[\\s\\S]*?<\\/style>/gi, ' ').replace(/<br\\s*\\/?>|<\\/p>|<\\/div>|<\\/tr>/gi, '\\n').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/[ \\t]+/g, ' ');\n\nconst subject = String(first(j.subject, j.Subject));\nconst body = String(first(j.text, j.textPlain, stripHtml(j.html), j.snippet)).replace(/\\r/g, '').trim();\nconst fromRaw = first(j.from, j.From, j.sender);\nconst fromAddr = addrOf(fromRaw);\nconst fromName = nameOf(fromRaw);\nconst replyTo = addrOf(first(j.replyTo, j['Reply-To']));\n\nconst list = (s) => String(s || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean);\nconst ownDomains = list(cfg.own_domains);\nconst portalWords = list(cfg.portal_words);\nconst domainOf = (a) => (a.split('@')[1] || '');\nconst isOwn = (a) => !!a && ownDomains.some(d => domainOf(a) === d || domainOf(a).endsWith('.' + d));\nconst isNoReply = (a) => /^(no-?reply|do-?not-?reply|mailer-daemon|postmaster|wordpress|notifications?|forms?|webmaster|bounce)/i.test(a.split('@')[0] || '');\n\nconst FIELD_LABELS = ['full name', 'your name', 'name', 'email address', 'your email', 'e-mail', 'email', 'telephone', 'mobile', 'contact number', 'phone', 'tel', 'message', 'enquiry', 'comments', 'comment', 'details'];\nconst grab = (labels) => {\n  const stop = FIELD_LABELS.map(x => x.replace(/[-]/g, '\\\\-')).join('|');\n  for (const l of labels) {\n    // works whether the form fields are on separate lines or run together on one line\n    const m = body.match(new RegExp('(?:^|[\\\\n\\\\r]|\\\\s)' + l + '\\\\s*[:\\\\-]\\\\s*(.+?)(?=\\\\s+(?:' + stop + ')\\\\s*:|[\\\\n\\\\r]|$)', 'i'));\n    if (m && m[1].trim()) return m[1].trim();\n  }\n  return '';\n};\n\n// ---- who is the enquirer?\nconst labelledEmail = addrOf(grab(['email', 'e-mail', 'email address', 'your email']));\nlet enquirerEmail = '';\nfor (const c of [labelledEmail, replyTo, fromAddr]) {\n  if (c && !isOwn(c) && !isNoReply(c)) { enquirerEmail = c; break; }\n}\nconst name = first(grab(['name', 'full name', 'your name']), (!isNoReply(fromAddr) && !isOwn(fromAddr)) ? fromName : '');\nconst phoneMatch = body.match(/(?:\\+44\\s?\\(?0?\\)?|0)\\d[\\d\\s-]{8,12}\\d/);\nconst phone = first(grab(['phone', 'telephone', 'mobile', 'tel', 'contact number']), phoneMatch ? phoneMatch[0] : '');\nconst msgIdx = body.search(/(?:^|\\s)(message|enquiry|comments?|details)\\s*[:\\-]/i);\nlet message = msgIdx >= 0 ? body.slice(msgIdx).replace(/^\\s*(message|enquiry|comments?|details)\\s*[:\\-]\\s*/i, '') : body;\nmessage = message.replace(/\\s+/g, ' ').trim().slice(0, 800);\nconst pc = (subject + ' ' + body).match(/\\b[A-Z]{1,2}\\d[A-Z\\d]?\\s*\\d[A-Z]{2}\\b/i);\nconst postcode = pc ? pc[0].toUpperCase().replace(/\\s+/g, ' ') : '';\n\n// ---- safety checks: when NOT to reply\nconst hay = (subject + ' ' + body).toLowerCase();\nconst isAuto = /^(auto:|automatic reply|out of office|undeliverable|delivery status|returned mail)/i.test(subject) || /^(mailer-daemon|postmaster)/i.test(fromAddr);\nconst internal = isOwn(fromAddr) && !isNoReply(fromAddr) && !labelledEmail;\nconst portal = portalWords.some(w => domainOf(fromAddr).includes(w) || domainOf(replyTo).includes(w));\nlet skip = false, reason = '';\nif (isAuto) { skip = true; reason = 'automatic or bounce email'; }\nelse if (internal) { skip = true; reason = 'internal email'; }\nelse if (portal) reason = 'portal enquiry: reply inside the portal';\nelse if (!enquirerEmail) reason = 'no enquirer email address found';\nconst can_reply = !skip && !portal && !!enquirerEmail;\n\n// ---- classify\nconst has = (words) => words.some(w => hay.includes(w));\nconst urgent = has(['gas', 'flood', 'burst', 'on fire', 'smoke', 'sparks', 'break-in', 'broken in', 'no heating', 'no hot water', 'locked out', 'leak']);\nconst maint = urgent || has(['repair', 'broken', 'boiler', 'damp', 'mould', 'mold', 'heating', 'hot water', 'electric', 'fault', 'maintenance']);\nlet type = 'Other';\nif (maint) type = 'Maintenance';\nelse if (has(['landlord', 'my property', 'my flat', 'my house', 'my apartment', 'i own', 'we own', 'rent out', 'rent it out', 'rent my', 'let out', 'let it out', 'let my', 'let the property', 'letting out', 'looking to let', 'want to let', 'property to let', 'valuation', 'management', 'managed', 'buy to let', 'buy-to-let', 'portfolio', 'tenant find', 'find a tenant', 'find tenants'])) type = 'Landlord';\nelse if (has(['viewing', 'view the', 'arrange a view', 'book a view', 'still available', 'see the property'])) type = 'Viewing';\nelse if (has(['looking for', 'rent a', 'apply', 'application', 'tenancy', 'move in', 'moving in', 'budget', 'bedroom'])) type = 'Tenant';\n\n// ---- time in the UK\nconst rawWhen = first(j.date, j.internalDate ? Number(j.internalDate) : '');\nlet when = rawWhen ? new Date(rawWhen) : new Date();\nif (isNaN(when.getTime())) when = new Date();\nconst fmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', weekday: 'short', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });\nconst ukParts = (d) => Object.fromEntries(fmt.formatToParts(d).map(p => [p.type, p.value]));\nconst p = ukParts(when);\nconst dayNum = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 }[p.weekday];\nconst dayName = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];\nconst toMin = (s) => { const [h, m] = String(s).split(':'); return Number(h) * 60 + Number(m || 0); };\nconst nowMin = (Number(p.hour) % 24) * 60 + Number(p.minute);\nconst openDays = list(cfg.open_days).map(x => Number(x) % 7);\nconst openMin = toMin(cfg.open_time), closeMin = toMin(cfg.close_time);\nconst isOpen = openDays.includes(dayNum) && nowMin >= openMin && nowMin < closeMin;\nlet nextOpen = '';\nfor (let d = 0; d <= 7 && !nextOpen; d++) {\n  const di = (dayNum + d) % 7;\n  if (!openDays.includes(di)) continue;\n  if (d === 0 && nowMin < openMin) nextOpen = 'today at ' + cfg.open_time;\n  else if (d === 1) nextOpen = 'tomorrow at ' + cfg.open_time;\n  else if (d > 1) nextOpen = dayName[di] + ' at ' + cfg.open_time;\n}\nconst due = new Date(when.getTime() + 24 * 3600 * 1000);\nconst dp = ukParts(due);\nconst received_uk = `${p.day} ${p.month} ${p.year} ${p.hour}:${p.minute}`;\nconst reply_due_by = `${dp.day} ${dp.month} ${dp.year} ${dp.hour}:${dp.minute}`;\n\n// ---- reply text\nconst agency = cfg.agency_name;\nconst firstName = (name || '').split(/\\s+/)[0];\nconst ask = {\n  Landlord: \"To help us prepare, it would be useful to know the property address, the number of bedrooms, whether it is currently let, and whether you are looking for a let-only or a fully managed service. You can simply reply to this email with those details.\",\n  Viewing: \"If you have not already told us, please reply with the property address or reference and a few days and times that suit you.\",\n  Tenant: \"To help us find the right home, it is useful to know your budget, preferred areas, number of bedrooms and your move-in date. You can simply reply to this email with those details.\",\n  Maintenance: \"Please reply with the property address and a short description of the problem. Photos help if you can send them. We will pass it to the right person.\",\n  Other: \"We will read your message and come back to you as soon as we can.\"\n}[type];\nlet timing = isOpen\n  ? `A member of our team will be in touch ${cfg.response_promise}.`\n  : `Our office is closed at the moment and reopens ${nextOpen}. A member of our team will be in touch ${cfg.response_promise}.`;\nlet safety = '';\nif (urgent) {\n  timing = `We have marked your message as urgent. Please also call us on ${cfg.phone} so we can deal with it as a priority.`;\n  safety = \"If anyone is in immediate danger, call 999. If you can smell gas, call the National Gas Emergency Service on 0800 111 999.\\n\\n\";\n}\nconst reply_body = `Hi ${firstName || 'there'},\\n\\nThank you for contacting ${agency}. We have received your message.\\n\\n${safety}${timing}\\n\\n${ask}\\n\\nKind regards,\\n${cfg.signoff}\\n${agency}\\n${cfg.phone}`;\n\n// ---- instant team alert (landlord leads and urgent repairs)\nconst alertOn = list(cfg.alert_on);\nconst alert = !skip && ((urgent && alertOn.includes('urgent')) || (type === 'Landlord' && alertOn.includes('landlord')));\nconst who = name || enquirerEmail || 'unknown sender';\nconst alert_subject = urgent\n  ? `URGENT repair enquiry: ${who}${postcode ? ' (' + postcode + ')' : ''}`\n  : `New landlord lead: ${who}${postcode ? ' (' + postcode + ')' : ''}`;\nconst alert_body = `${urgent\n  ? 'An enquiry mentioning an urgent repair has just come in. Please contact them as soon as possible.'\n  : 'A landlord enquiry has just come in. Landlord leads are usually worth the most, so a personal reply soon is a good idea.'}\\n\\n` +\n  `Name: ${name || '-'}\\nPhone: ${phone || '-'}\\nEmail: ${enquirerEmail || '-'}\\nPostcode: ${postcode || '-'}\\nReceived: ${received_uk} (UK time)\\n` +\n  `Automatic acknowledgement: ${can_reply ? 'being sent now' : 'NOT sent (' + (reason || 'unknown') + '), please reply yourself'}\\n\\n` +\n  `Message:\\n${message || subject}\\n\\n` +\n  `${cfg.sheet_url ? 'Sheet: ' + cfg.sheet_url + '\\n' : ''}Mark the row Done in the sheet once it has been handled.`;\n\nreturn { json: {\n  skip, can_reply, no_reply_reason: reason, enquiry_type: type, urgent: urgent ? 'yes' : 'no',\n  name, email: enquirerEmail, phone, postcode, subject, message,\n  received_at: when.toISOString(), received_uk, reply_due_by, reply_due_iso: due.toISOString(),\n  gmail_thread_id: String(j.threadId || ''), is_open: isOpen,\n  alert, alert_subject, alert_body, alert_to: cfg.agent_email,\n  to: enquirerEmail, reply_subject: `Thanks for your enquiry to ${agency}`, reply_body\n} };"
+      },
+      "id": "fe19bbc8-8499-47d4-8e3c-de559f41097f",
+      "name": "Parse Enquiry",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        352,
+        32
+      ],
+      "notesInFlow": true,
+      "notes": "The brain of the workflow. Finds the enquirer's details, sorts the enquiry (Landlord, Viewing, Tenant, Maintenance, Other), checks it is safe to reply, and writes the reply. Plain code, no AI, so no running cost."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "82053acc-82a4-4900-874f-0f3606c65cc7",
+              "leftValue": "={{ !$json.skip }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ff15b0d5-cb69-4413-9323-50825af2e12b",
+      "name": "Not Automated Mail?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        576,
+        32
+      ],
+      "notesInFlow": true,
+      "notes": "True = a real enquiry. False = out-of-office, bounce or internal mail: nothing is done."
+    },
+    {
+      "parameters": {},
+      "id": "b0cfba18-ba6d-4ec5-a428-ec031d447ed5",
+      "name": "Ignore",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        752,
+        224
+      ],
+      "notesInFlow": true,
+      "notes": "Automated or internal email. Nothing sent, nothing logged."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4a995594-6e02-48ec-8285-7edae6e2d371",
+              "leftValue": "={{ $json.can_reply }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "62257d00-e256-4c64-a085-0b3fadf9f43f",
+      "name": "Safe To Reply?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        784,
+        32
+      ],
+      "notesInFlow": true,
+      "notes": "True = we have the enquirer's own email and it is not a portal message. False = log it only so a person replies."
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.to }}",
+        "subject": "={{ $json.reply_subject }}",
+        "emailType": "text",
+        "message": "={{ $json.reply_body }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "={{ $('Config').first().json.reply_from_name }}"
+        }
+      },
+      "id": "d53a4d20-2a20-49dc-9d5d-29fc76ab9d22",
+      "name": "Send Auto-Reply",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1008,
+        -48
+      ],
+      "notesInFlow": true,
+      "webhookId": "f90c5c85-0c20-4d26-b63a-f558297bddf3",
+      "onError": "continueRegularOutput",
+      "notes": "CONFIGURE: same Gmail credential. Sends from the agency's own mailbox. If sending fails the row is still logged and shows auto_reply = no.",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/YOUR_SHEET_ID/edit",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Enquiries",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "received_at": "={{ $('Parse Enquiry').item.json.received_at }}",
+            "received_uk": "={{ $('Parse Enquiry').item.json.received_uk }}",
+            "email": "={{ $('Parse Enquiry').item.json.email }}",
+            "name": "={{ $('Parse Enquiry').item.json.name }}",
+            "phone": "={{ $('Parse Enquiry').item.json.phone }}",
+            "enquiry_type": "={{ $('Parse Enquiry').item.json.enquiry_type }}",
+            "urgent": "={{ $('Parse Enquiry').item.json.urgent }}",
+            "subject": "={{ $('Parse Enquiry').item.json.subject }}",
+            "postcode": "={{ $('Parse Enquiry').item.json.postcode }}",
+            "message": "={{ $('Parse Enquiry').item.json.message }}",
+            "gmail_thread_id": "={{ $('Parse Enquiry').item.json.gmail_thread_id }}",
+            "reply_due_by": "={{ $('Parse Enquiry').item.json.reply_due_by }}",
+            "status": "New",
+            "reply_due_iso": "={{ $('Parse Enquiry').item.json.reply_due_iso }}",
+            "auto_reply": "={{ $json.id ? 'yes' : 'no: ' + ($('Parse Enquiry').item.json.no_reply_reason || 'send failed') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "received_at",
+              "displayName": "received_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "received_uk",
+              "displayName": "received_uk",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "enquiry_type",
+              "displayName": "enquiry_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "urgent",
+              "displayName": "urgent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "postcode",
+              "displayName": "postcode",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "subject",
+              "displayName": "subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "message",
+              "displayName": "message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "auto_reply",
+              "displayName": "auto_reply",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "assigned_to",
+              "displayName": "assigned_to",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reply_due_by",
+              "displayName": "reply_due_by",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reply_due_iso",
+              "displayName": "reply_due_iso",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "gmail_thread_id",
+              "displayName": "gmail_thread_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "notes",
+              "displayName": "notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "a571aa94-5cc1-40ae-9582-0d113c682a0e",
+      "name": "Log Enquiry",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1264,
+        80
+      ],
+      "notesInFlow": true,
+      "notes": "CONFIGURE: Google Sheets credential, your sheet, tab 'Enquiries'. One row per enquiry. Staff change Status from New to Done once handled.",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/YOUR_SHEET_ID/edit",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Enquiries",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "37a5fb4d-a630-4753-8323-2ce038c65685",
+      "name": "Read Open Enquiries",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        400,
+        368
+      ],
+      "notesInFlow": true,
+      "alwaysOutputData": true,
+      "notes": "CONFIGURE: same Google Sheets credential and sheet. Reads rows still marked New.",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Builds the 8am email: urgent first, then overdue, then the rest.\nconst cfg = $('Config').first().json;\nconst rows = $input.all().map(i => i.json).filter(r => (r.email || r.name || r.message) && String(r.status || '').trim().toLowerCase() === 'new');\nconst now = Date.now();\nconst line = (r) => `- ${r.received_uk} | ${r.enquiry_type || 'Other'} | ${r.name || 'No name'} | ${r.phone || 'no phone'} | ${r.email || 'no email'} | auto-reply: ${r.auto_reply || '?'}`;\nconst urgent = rows.filter(r => String(r.urgent).toLowerCase() === 'yes');\nconst overdue = rows.filter(r => String(r.urgent).toLowerCase() !== 'yes' && r.reply_due_iso && new Date(r.reply_due_iso).getTime() < now);\nconst rest = rows.filter(r => !urgent.includes(r) && !overdue.includes(r));\nconst block = (title, arr) => arr.length ? `${title} (${arr.length})\\n${arr.map(line).join('\\n')}\\n\\n` : '';\nconst body = `Good morning,\\n\\n${rows.length} enquir${rows.length === 1 ? 'y is' : 'ies are'} still marked New.\\n\\n` +\n  block('URGENT', urgent) + block('OVERDUE, more than 24 hours without a Done status', overdue) + block('OTHER NEW ENQUIRIES', rest) +\n  `Open the sheet${cfg.sheet_url ? ': ' + cfg.sheet_url : ''} and change Status to Done once an enquiry has been handled.\\n`;\nreturn [{ json: { has_rows: rows.length > 0, to: cfg.agent_email, subject: `${rows.length} enquir${rows.length === 1 ? 'y' : 'ies'} waiting${urgent.length ? ', ' + urgent.length + ' urgent' : ''}`, body } }];"
+      },
+      "id": "742d2945-a812-4c57-ae1e-aa99d92594c3",
+      "name": "Build Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        592,
+        368
+      ],
+      "notesInFlow": true,
+      "notes": "Groups open enquiries: urgent, overdue (over 24 hours), then the rest."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e42f217f-0657-45f8-bd09-90144e646c9b",
+              "leftValue": "={{ $json.has_rows }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "93e2b206-4e4e-4e8c-bc20-5c24cc20a462",
+      "name": "Anything Waiting?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        816,
+        384
+      ],
+      "notesInFlow": true,
+      "notes": "Only emails the team when there is something to act on."
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailType": "text",
+        "message": "={{ $json.body }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "={{ $('Config').first().json.reply_from_name }}"
+        }
+      },
+      "id": "36eec284-6312-4824-9e14-80d0c5e246e4",
+      "name": "Send Morning Summary",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1024,
+        368
+      ],
+      "notesInFlow": true,
+      "webhookId": "753e1db1-7578-4902-ace7-59ce92c77983",
+      "notes": "CONFIGURE: same Gmail credential. Sends the summary to the agent_email set in Config.",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "0d8b1304-a9b6-4a00-af6b-cbc9d168ff02",
+              "leftValue": "={{ $('Parse Enquiry').item.json.alert }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "c59ccd8b-fdfe-4d50-93af-818fd10ccf1a",
+      "name": "Alert Team?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1472,
+        96
+      ],
+      "notesInFlow": true,
+      "notes": "True = a landlord lead or an urgent repair. The team gets an instant email. Change alert_on in Config to control this."
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Parse Enquiry').item.json.alert_to }}",
+        "subject": "={{ $('Parse Enquiry').item.json.alert_subject }}",
+        "emailType": "text",
+        "message": "={{ $('Parse Enquiry').item.json.alert_body }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "Enquiry alert"
+        }
+      },
+      "id": "338f420f-036c-425a-9e3b-0cad32c34508",
+      "name": "Alert Team Now",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1712,
+        80
+      ],
+      "notesInFlow": true,
+      "webhookId": "37b4bda0-7598-42bd-84e5-879a460f5f4c",
+      "onError": "continueRegularOutput",
+      "notes": "CONFIGURE: same Gmail credential. Emails agent_email straight away so a person can call the landlord or tenant.",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "15 8 * * 1"
+            }
+          ]
+        }
+      },
+      "id": "88f21c29-d825-469b-b89a-cd6e6a193912",
+      "name": "Weekly Report Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -352,
+        608
+      ],
+      "notesInFlow": true,
+      "notes": "Monday 8:15am UK time."
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a40b6728-bd6c-47da-bac5-ef544f7402b2",
+              "name": "run_type",
+              "value": "weekly",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e9ac3ae6-7d76-4b16-a3b6-220764280fd4",
+      "name": "Mark Weekly Run",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -64,
+        608
+      ],
+      "notesInFlow": true,
+      "notes": "Tells the flow this run is the weekly report, not the daily summary."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "dc37576b-73b6-4842-bd84-34cb61a5d01b",
+              "leftValue": "={{ $json.run_type === 'weekly' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "2bfe8621-b847-40d7-8c00-2de2fdc42bf1",
+      "name": "Weekly Run?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        384,
+        608
+      ],
+      "notesInFlow": true,
+      "notes": "True = Monday report. False = the 8am daily summary."
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/YOUR_SHEET_ID/edit",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Enquiries",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "a7a45f7b-950b-4efd-b936-0a33e2f3b1d8",
+      "name": "Read All Enquiries",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        592,
+        608
+      ],
+      "notesInFlow": true,
+      "alwaysOutputData": true,
+      "notes": "CONFIGURE: same Google Sheets credential and sheet. Reads every row.",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Monday report: what happened in the last 7 days, plus anything still open.\nconst cfg = $('Config').first().json;\nconst all = $input.all().map(i => i.json).filter(r => r.received_at);\nconst now = Date.now(), weekAgo = now - 7 * 864e5;\nconst rows = all.filter(r => { const t = new Date(r.received_at).getTime(); return t >= weekAgo && t <= now; });\nconst list = (s) => String(s || '').split(',').map(x => x.trim()).filter(Boolean);\nconst fmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false });\nconst toMin = (x) => { const [h, m] = String(x).split(':'); return Number(h) * 60 + Number(m || 0); };\nconst openDays = list(cfg.open_days).map(x => Number(x) % 7);\nconst closed = (iso) => {\n  const p = Object.fromEntries(fmt.formatToParts(new Date(iso)).map(x => [x.type, x.value]));\n  const d = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 }[p.weekday];\n  const m = (Number(p.hour) % 24) * 60 + Number(p.minute);\n  return !(openDays.includes(d) && m >= toMin(cfg.open_time) && m < toMin(cfg.close_time));\n};\nconst yes = (r) => String(r.auto_reply || '').toLowerCase().startsWith('yes');\nconst byType = {};\nrows.forEach(r => { const t = r.enquiry_type || 'Other'; byType[t] = (byType[t] || 0) + 1; });\nconst afterHours = rows.filter(r => closed(r.received_at));\nconst portal = rows.filter(r => /portal/i.test(r.auto_reply || ''));\nconst open = all.filter(r => String(r.status || '').trim().toLowerCase() === 'new');\nconst overdue = open.filter(r => r.reply_due_iso && new Date(r.reply_due_iso).getTime() < now);\nconst order = ['Landlord', 'Viewing', 'Tenant', 'Maintenance', 'Other'];\nconst typeLines = order.filter(t => byType[t]).map(t => `- ${t}: ${byType[t]}`).join('\\n') || '- none';\nconst body = `Weekly enquiry report for ${cfg.agency_name} (last 7 days)\\n\\n` +\n  `Enquiries received: ${rows.length}\\n${typeLines}\\n\\n` +\n  `Instant acknowledgement sent: ${rows.filter(yes).length} of ${rows.length}\\n` +\n  `Arrived while the office was closed: ${afterHours.length} (of these, ${afterHours.filter(yes).length} got an instant reply)\\n` +\n  `Portal enquiries (reply inside the portal): ${portal.length}\\n` +\n  `Urgent repair enquiries: ${rows.filter(r => String(r.urgent).toLowerCase() === 'yes').length}\\n\\n` +\n  `Still marked New right now: ${open.length}${overdue.length ? ', of which ' + overdue.length + ' are past their reply-by time' : ''}\\n\\n` +\n  `${cfg.sheet_url ? 'Sheet: ' + cfg.sheet_url + '\\n' : ''}`;\nconst to = [cfg.agent_email, cfg.report_cc].filter(Boolean).join(',');\nreturn [{ json: { to, subject: `Weekly enquiry report: ${rows.length} enquir${rows.length === 1 ? 'y' : 'ies'}, ${byType.Landlord || 0} landlord`, body } }];"
+      },
+      "id": "b6bff7f5-fe73-4737-a7ee-e0d82f0e3058",
+      "name": "Build Weekly Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        816,
+        608
+      ],
+      "notesInFlow": true,
+      "notes": "Counts the last 7 days by type, how many got an instant reply, how many arrived out of hours, and what is still open."
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailType": "text",
+        "message": "={{ $json.body }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "={{ $('Config').first().json.reply_from_name }}"
+        }
+      },
+      "id": "2e7158a2-a504-4dd0-bb79-daf0ef3d8388",
+      "name": "Send Weekly Report",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1024,
+        608
+      ],
+      "notesInFlow": true,
+      "webhookId": "02fb132a-21a2-46d7-8c10-056189aec0c0",
+      "notes": "CONFIGURE: same Gmail credential. Goes to agent_email, plus report_cc if set (your address, if you look after the system).",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "content": "### Test without email\nClick **Run Test** to push one sample enquiry through the whole flow.",
+        "height": 210,
+        "width": 500,
+        "color": 7
+      },
+      "id": "61a1a4e4-ed4d-4fe2-a506-6333860f1a99",
+      "name": "Sticky Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -640,
+        -340
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. Every new enquiry\nGmail messages with the `website-enquiries` label are parsed into name, email, phone, type, urgency and postcode. Portal, out-of-office and no-reply mail is never answered. Safe enquiries get a polite auto-reply (with safety wording for urgent repairs), every enquiry is logged to the **Enquiries** tab, and landlord leads and urgent repairs are emailed to the team at once.\n\nGmail and Sheets steps retry 3 times. Errors go to **05 Global error handler**.",
+        "height": 440,
+        "width": 2340,
+        "color": 7
+      },
+      "id": "43d3af73-cba2-4177-a478-aaf1d0919f6a",
+      "name": "Sticky Note 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -420,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Morning summary\nEvery weekday at 08:00, enquiries still marked New are emailed to the team.",
+        "height": 220,
+        "width": 1660,
+        "color": 7
+      },
+      "id": "91369f14-d924-4f21-afb2-c0349d8692a8",
+      "name": "Sticky Note 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -420,
+        330
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 3. Weekly report\nEvery Monday at 08:15, a report of the week's enquiries is emailed.",
+        "height": 220,
+        "width": 1660,
+        "color": 7
+      },
+      "id": "3a9b4d85-3054-4c35-afd2-7bb598628b24",
+      "name": "Sticky Note 4",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -420,
+        570
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Run Test": {
+      "main": [
+        [
+          {
+            "node": "Test with Sample Enquiry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Test with Sample Enquiry": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Morning Summary Schedule": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weekly Report Schedule": {
+      "main": [
+        [
+          {
+            "node": "Mark Weekly Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Weekly Run": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Is Enquiry Email?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Enquiry Email?": {
+      "main": [
+        [
+          {
+            "node": "Parse Enquiry",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Weekly Run?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weekly Run?": {
+      "main": [
+        [
+          {
+            "node": "Read All Enquiries",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read Open Enquiries",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read All Enquiries": {
+      "main": [
+        [
+          {
+            "node": "Build Weekly Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Weekly Report": {
+      "main": [
+        [
+          {
+            "node": "Send Weekly Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Enquiry": {
+      "main": [
+        [
+          {
+            "node": "Alert Team?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert Team?": {
+      "main": [
+        [
+          {
+            "node": "Alert Team Now",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Enquiry": {
+      "main": [
+        [
+          {
+            "node": "Not Automated Mail?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Not Automated Mail?": {
+      "main": [
+        [
+          {
+            "node": "Safe To Reply?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ignore",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Safe To Reply?": {
+      "main": [
+        [
+          {
+            "node": "Send Auto-Reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Enquiry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Auto-Reply": {
+      "main": [
+        [
+          {
+            "node": "Log Enquiry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Open Enquiries": {
+      "main": [
+        [
+          {
+            "node": "Build Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Summary": {
+      "main": [
+        [
+          {
+            "node": "Anything Waiting?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anything Waiting?": {
+      "main": [
+        [
+          {
+            "node": "Send Morning Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "Europe/London",
+    "saveManualExecutions": true,
+    "errorWorkflow": "pfErrorHandler05"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

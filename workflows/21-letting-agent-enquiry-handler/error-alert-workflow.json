@@ -1,0 +1,143 @@
+{
+  "name": "Enquiry Handler - Error Alert",
+  "nodes": [
+    {
+      "parameters": {
+        "width": 420,
+        "height": 300,
+        "color": 3,
+        "content": "## Error Alert (optional)\nUse this only if you import the enquiry handler on its own. Otherwise **05 Global error handler** covers it.\n\nIf the enquiry handler fails (expired Google login, sheet renamed, Gmail limit), this emails you and the agency so nobody assumes it is still working.\n\n### Set up\n1. Put the email addresses in **Alert Settings** (comma separated).\n2. Add the Gmail credential to **Send Error Email**.\n3. Publish this workflow.\n4. Open the Enquiry Handler > Settings > **Error workflow** > pick this one. Save."
+      },
+      "id": "3796e475-3692-437e-8330-804f0d1cf043",
+      "name": "Read Me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -480,
+        -60
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "0a4f2c73-ca0f-424d-b715-d1b9e7a44068",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Turns n8n's error data into a plain email.\nconst j = $json;\nconst wfName = (j.workflow && j.workflow.name) || 'Enquiry workflow';\nconst ex = j.execution || {};\nconst err = (ex.error && ex.error.message) || (j.trigger && j.trigger.error && j.trigger.error.message) || 'Unknown error';\nconst node = ex.lastNodeExecuted || (j.trigger ? 'Gmail Trigger or schedule' : 'unknown');\nconst when = new Date().toLocaleString('en-GB', { timeZone: 'Europe/London' });\nconst body = `The automation \"${wfName}\" hit a problem.\\n\\nWhen (UK): ${when}\\nStep: ${node}\\nError: ${err}\\n${ex.url ? 'Details: ' + ex.url + '\\n' : ''}\\n` +\n  `New enquiries may not be getting an automatic reply until this is fixed. Please check the inbox by hand in the meantime.\\n`;\nreturn [{ json: { subject: `Automation problem: ${wfName}`, body } }];"
+      },
+      "id": "6b365738-9128-45b0-9458-9f25c67b0c86",
+      "name": "Build Error Email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": true,
+        "options": {},
+        "assignments": {
+          "assignments": [
+            {
+              "id": "18550804-2d93-4950-b355-8dfe5e819b8b",
+              "name": "alert_to",
+              "value": "you@example.com,info@acme-lettings.example.com",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "a8171257-a4f5-4ca5-b941-4fe55687851b",
+      "name": "Alert Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        100
+      ],
+      "notes": "EDIT: who gets told when something breaks.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $json.alert_to }}",
+        "subject": "={{ $json.subject }}",
+        "emailType": "text",
+        "message": "={{ $json.body }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "Automation alert"
+        }
+      },
+      "id": "3e47600e-bcbf-40e9-84ac-659fa5fd60b8",
+      "name": "Send Error Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        660,
+        100
+      ],
+      "notes": "CONFIGURE: Gmail credential.",
+      "notesInFlow": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Build Error Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Error Email": {
+      "main": [
+        [
+          {
+            "node": "Alert Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert Settings": {
+      "main": [
+        [
+          {
+            "node": "Send Error Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/London"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
