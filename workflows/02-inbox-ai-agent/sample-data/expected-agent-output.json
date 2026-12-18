@@ -1,0 +1,12 @@
+{
+  "_note": "Shape of the AI agent output. Wording will vary from run to run.",
+  "output": {
+    "category": "lead",
+    "confidence": 0.93,
+    "summary": "New local family asking if new patients are accepted and the price of a check-up and clean.",
+    "firstName": "Taylor",
+    "lastName": "Morgan",
+    "company": "Morgan Design Studio",
+    "replyBody": "Hi Taylor,\n\nWelcome to the area, and thanks for getting in touch! Yes, we're welcoming new patients, including children. ..."
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "_note": "Send an email like this to the connected inbox. The fields below mirror what the Gmail Trigger outputs with Simplify turned off (trimmed).",
+  "id": "sample-message-id",
+  "threadId": "sample-thread-id",
+  "subject": "Quote for a new patient check-up",
+  "from": { "value": [{ "address": "taylor.morgan@example.com", "name": "Taylor Morgan" }] },
+  "text": "Hello,\n\nI've just moved to the area and I'm looking for a new dentist for me and my two kids. Do you take new patients, and roughly how much is a check-up and clean?\n\nThanks,\nTaylor Morgan\nMorgan Design Studio"
+}

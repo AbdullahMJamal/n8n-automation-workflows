@@ -1,0 +1,415 @@
+{
+  "name": "02 Inbox AI agent",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 02 Inbox AI agent\nReads new emails, sorts them into **lead / support / spam**, writes a reply as a **Gmail draft** (it never sends on its own) and keeps HubSpot up to date.\n\nErrors go to **05 Global error handler**.",
+        "height": 400,
+        "width": 360,
+        "color": 4
+      },
+      "id": "d8d60cba-28d6-4e40-aac5-7eff89d902b8",
+      "name": "Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -420,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. New email\nGmail is checked every minute for unread inbox mail (not sent by you). Only the fields the AI needs are kept, and the body is trimmed to 4,000 characters.",
+        "height": 400,
+        "width": 500,
+        "color": 7
+      },
+      "id": "efc75ed7-1347-4cc1-a8da-d6f07c573e88",
+      "name": "Note 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Classify and draft\nThe AI agent returns strict JSON through the Structured Output Parser. **Simple Memory** (the current name of Window Buffer Memory) is keyed by the sender's email, so it remembers earlier emails from the same person while n8n is running.",
+        "height": 560,
+        "width": 620,
+        "color": 7
+      },
+      "id": "c69a35ae-cbb7-4ab4-a306-65e0063360db",
+      "name": "Note 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        500,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 3. Act on it\nSpam is ignored. Everything else becomes a Gmail draft in the same thread, then the sender is created or updated in HubSpot.",
+        "height": 560,
+        "width": 700,
+        "color": 7
+      },
+      "id": "b015ea49-a71d-47a6-a092-d7eaa9f2504b",
+      "name": "Note 4",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1160,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "simple": false,
+        "filters": {
+          "q": "in:inbox -from:me",
+          "readStatus": "unread"
+        },
+        "options": {}
+      },
+      "id": "6fc724a8-8dfe-4dc5-a93f-57932afb9c45",
+      "name": "New email in inbox",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "80308a21-fa6b-4009-a9e7-f246cfc499ad",
+              "name": "senderEmail",
+              "value": "={{ $json.from.value[0].address.toLowerCase() }}",
+              "type": "string"
+            },
+            {
+              "id": "64a5fa22-e4b4-4205-a495-d5e69493d69a",
+              "name": "senderName",
+              "value": "={{ $json.from.value[0].name || $json.from.value[0].address }}",
+              "type": "string"
+            },
+            {
+              "id": "747abd40-fd16-4f89-af95-92183238a7ea",
+              "name": "subject",
+              "value": "={{ $json.subject || '(no subject)' }}",
+              "type": "string"
+            },
+            {
+              "id": "c5e336b3-6fc5-4424-a1f1-7e933418332a",
+              "name": "body",
+              "value": "={{ ($json.text || '').slice(0, 4000) }}",
+              "type": "string"
+            },
+            {
+              "id": "059d95fc-4b2b-45dc-ad6a-97a989d2cbeb",
+              "name": "threadId",
+              "value": "={{ $json.threadId }}",
+              "type": "string"
+            },
+            {
+              "id": "d90b1d30-5dd1-4ee4-a500-97ad11aee2c5",
+              "name": "messageId",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d550940b-8fc3-4c17-a35f-9e0a45d9cc6f",
+      "name": "Pick email fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=From: {{ $json.senderName }} <{{ $json.senderEmail }}>\nSubject: {{ $json.subject }}\n\n{{ $json.body }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "=You are the inbox assistant for {{ $env.BUSINESS_NAME }}. For each email:\n1. Classify it as lead (a new business enquiry), support (an existing customer who needs help) or spam (marketing, phishing, cold outreach or anything irrelevant).\n2. Pull out the sender's first name, last name and company if they are stated. Leave them empty if not.\n3. For lead and support, write a short, polite plain-text reply that answers what you can and asks for anything missing. Never invent prices, dates or facts. A person will review the draft before it is sent.\n4. For spam, set replyBody to an empty string.\nUse the conversation memory to stay consistent with earlier emails from the same sender."
+        }
+      },
+      "id": "e88e8000-4d79-4285-a7f2-a9546974bcf2",
+      "name": "Classify and draft reply",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        600,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-5-mini",
+          "cachedResultName": "gpt-5-mini"
+        },
+        "options": {}
+      },
+      "id": "fbe3125f-2c0a-4e49-acda-6c3d6a0888c7",
+      "name": "OpenAI chat model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        480,
+        540
+      ]
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Pick email fields').item.json.senderEmail }}",
+        "contextWindowLength": 10
+      },
+      "id": "fb2c07a7-15a2-42d2-a867-7e5fc213dc58",
+      "name": "Remember this sender",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        640,
+        540
+      ]
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"category\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"lead\",\n        \"support\",\n        \"spam\"\n      ],\n      \"description\": \"lead = new business enquiry, support = existing customer needing help, spam = marketing, phishing or irrelevant\"\n    },\n    \"confidence\": {\n      \"type\": \"number\",\n      \"description\": \"0 to 1\"\n    },\n    \"summary\": {\n      \"type\": \"string\",\n      \"description\": \"One sentence summary of the email\"\n    },\n    \"firstName\": {\n      \"type\": \"string\"\n    },\n    \"lastName\": {\n      \"type\": \"string\"\n    },\n    \"company\": {\n      \"type\": \"string\"\n    },\n    \"replyBody\": {\n      \"type\": \"string\",\n      \"description\": \"Plain-text reply to save as a draft. Empty string for spam.\"\n    }\n  },\n  \"required\": [\n    \"category\",\n    \"confidence\",\n    \"summary\",\n    \"replyBody\"\n  ]\n}"
+      },
+      "id": "36029828-bcbf-4a23-a24b-fd833c1496b6",
+      "name": "Parse classification",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        800,
+        540
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "fc9af631-9de4-4a6e-a5ef-fa757d419929",
+              "leftValue": "={{ $json.output.category }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "spam"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "fb23be99-5373-4076-ab35-4d9b1bf1c3c7",
+      "name": "Is it spam?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        940,
+        300
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "8e777ba8-ab41-46f7-ae2d-d82fc8198ad7",
+      "name": "Ignore spam",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1220,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "subject": "=Re: {{ $('Pick email fields').item.json.subject }}",
+        "emailType": "text",
+        "message": "={{ $json.output.replyBody }}",
+        "options": {
+          "threadId": "={{ $('Pick email fields').item.json.threadId }}",
+          "sendTo": "={{ $('Pick email fields').item.json.senderEmail }}"
+        }
+      },
+      "id": "7c7c56b0-1830-428c-ac32-363be2208316",
+      "name": "Save reply as Gmail draft",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1220,
+        400
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "authentication": "appToken",
+        "resource": "contact",
+        "operation": "upsert",
+        "email": "={{ $('Pick email fields').item.json.senderEmail }}",
+        "additionalFields": {
+          "firstName": "={{ $('Classify and draft reply').item.json.output.firstName || '' }}",
+          "lastName": "={{ $('Classify and draft reply').item.json.output.lastName || '' }}",
+          "companyName": "={{ $('Classify and draft reply').item.json.output.company || '' }}",
+          "message": "={{ $('Classify and draft reply').item.json.output.category }}: {{ $('Classify and draft reply').item.json.output.summary }}"
+        },
+        "options": {}
+      },
+      "id": "9330931c-a0ae-4924-ad5d-a8de5edfdfb2",
+      "name": "Create or update HubSpot contact",
+      "type": "n8n-nodes-base.hubspot",
+      "typeVersion": 2.3,
+      "position": [
+        1480,
+        400
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "New email in inbox": {
+      "main": [
+        [
+          {
+            "node": "Pick email fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick email fields": {
+      "main": [
+        [
+          {
+            "node": "Classify and draft reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify and draft reply": {
+      "main": [
+        [
+          {
+            "node": "Is it spam?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is it spam?": {
+      "main": [
+        [
+          {
+            "node": "Ignore spam",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Save reply as Gmail draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save reply as Gmail draft": {
+      "main": [
+        [
+          {
+            "node": "Create or update HubSpot contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI chat model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Classify and draft reply",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remember this sender": {
+      "ai_memory": [
+        [
+          {
+            "node": "Classify and draft reply",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse classification": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Classify and draft reply",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "pfErrorHandler05"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "id": "pfInboxAgent0002"
+}
