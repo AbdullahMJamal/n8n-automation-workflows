@@ -5,7 +5,7 @@ Drop a document into a Google Drive folder. About a minute later, its details ap
 ![Workflow](workflow.png)
 
 ## Status
-Built and used
+Ready to import
 
 ## What it does
 1. Watches an **Invoice Inbox** folder in Google Drive.
