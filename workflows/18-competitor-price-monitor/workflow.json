@@ -1,0 +1,984 @@
+{
+  "name": "18 Competitor price monitor",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 18 Competitor price monitor\nEvery day, each product page in your list is checked, the price is pulled out and compared with the last saved price. Big moves are sent to Slack and email. Every Monday, Claude summarises the week.\n\n**Public pages only.** Respect each site's terms and robots.txt, keep requests slow (one page at a time with a pause), and check each page only once a day.\n\nErrors go to **05 Global error handler**.",
+        "height": 560,
+        "width": 400,
+        "color": 4
+      },
+      "id": "5b4c2488-edee-455a-aa31-757178aa4254",
+      "name": "Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -460,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. Product list + history\nPrice history is read once up front, then the **Products** tab (Product, URL, Selector Type `css` or `json`, Selector, Active).",
+        "height": 560,
+        "width": 700,
+        "color": 7
+      },
+      "id": "c58a556f-dc1d-4f39-a8b8-4e13cfa4ca23",
+      "name": "Note 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. One page at a time, politely\nEach page is fetched, then the run pauses `FETCH_DELAY_SECONDS` before the next. **css** selectors are read with the HTML node, **json** paths (e.g. `offers.price`) from JSON responses. Pages that fail are recorded, not dropped.",
+        "height": 640,
+        "width": 1340,
+        "color": 7
+      },
+      "id": "3f449ebc-51cc-4965-a26c-c37d0bb6be20",
+      "name": "Note 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        700,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 3. Compare, save, alert\nA **Code** node compares with the last saved price. Today's prices are appended to **Price History**. Changes of at least `PRICE_CHANGE_ALERT_PERCENT` (up or down) go to Slack and email.",
+        "height": 200,
+        "width": 960,
+        "color": 7
+      },
+      "id": "642092c9-f887-42e4-a37d-d03d69cd4c42",
+      "name": "Note 4",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1060,
+        -240
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 4. Weekly AI summary\nEvery Monday at 08:00, the last 7 days are rolled up per product and Claude writes a short summary for Slack.",
+        "height": 440,
+        "width": 1120,
+        "color": 7
+      },
+      "id": "2ef91398-9d17-413e-a3b6-92aa0bbe86d4",
+      "name": "Note 5",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 7
+            }
+          ]
+        }
+      },
+      "id": "813acc4f-7722-4e9c-a0fb-aa29acbc7395",
+      "name": "Every day at 07:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Price History"
+        },
+        "options": {}
+      },
+      "id": "3ba22ced-c76a-44d7-a5f1-63caf2f67f6c",
+      "name": "Read price history",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        220,
+        240
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Products"
+        },
+        "options": {}
+      },
+      "id": "9f121cc2-4849-4bc1-a652-7e8d8022dfc7",
+      "name": "Read product list",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        440,
+        240
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "5b366bf4-ade2-4a84-a371-919836c80fa9",
+              "leftValue": "={{ String($json.Active ?? 'yes').toLowerCase() }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              },
+              "rightValue": "no"
+            },
+            {
+              "id": "b477fb01-708e-41d9-afca-64225eb37c75",
+              "leftValue": "={{ $json.URL ?? '' }}",
+              "operator": {
+                "type": "string",
+                "operation": "startsWith"
+              },
+              "rightValue": "http"
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "e6606bf6-a254-4e7d-ad03-c101e0a951d5",
+      "name": "Only active products",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.4,
+      "position": [
+        660,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "1d8398b7-7d4d-40ef-a4d9-0abdc6431c9d",
+      "name": "One product at a time",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        880,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $('One product at a time').item.json.URL }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (compatible; n8n price monitor)"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text",
+              "outputPropertyName": "body"
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "id": "b53aecbc-a759-4101-a43f-5718060df3ca",
+      "name": "Fetch product page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1120,
+        340
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "4ed76578-fab7-4c87-a373-fa9eff2b07d8",
+              "leftValue": "={{ String($('One product at a time').item.json['Selector Type'] ?? 'css').toLowerCase() }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "json"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7203352c-bcd6-4e3d-a728-6370e2af93f0",
+      "name": "JSON or web page?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1340,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "91f90ed7-1691-4032-aef2-646f148aa95f",
+              "name": "priceText",
+              "value": "={{ (() => { try { return String($('One product at a time').item.json.Selector.split('.').reduce((o, k) => o?.[k], JSON.parse($json.body)) ?? ''); } catch (e) { return ''; } })() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a05e7f70-1ce0-4c2b-a018-11e0023bd1b0",
+      "name": "Read price from JSON",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1560,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "extractHtmlContent",
+        "dataPropertyName": "body",
+        "extractionValues": {
+          "values": [
+            {
+              "key": "priceText",
+              "cssSelector": "={{ $('One product at a time').item.json.Selector }}",
+              "returnValue": "text",
+              "returnArray": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "03bc224e-da77-4fb1-a978-0b34004f1a5d",
+      "name": "Read price from HTML",
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.3,
+      "position": [
+        1560,
+        440
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4e8d6ffe-8df6-4d5e-a10a-a24f50799508",
+              "name": "product",
+              "value": "={{ $('One product at a time').item.json.Product }}",
+              "type": "string"
+            },
+            {
+              "id": "257a51ac-e3c7-4981-a65e-9e043a243428",
+              "name": "url",
+              "value": "={{ $('One product at a time').item.json.URL }}",
+              "type": "string"
+            },
+            {
+              "id": "c8510178-967c-4ae4-a3ba-6d444761c804",
+              "name": "price",
+              "value": "={{ (() => { const t = String($json.priceText ?? '').replace(/[^0-9.,]/g, ''); const n = /,\\d{2}$/.test(t) ? t.replace(/\\./g, '').replace(',', '.') : t.replace(/,/g, ''); return parseFloat(n); })() }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {
+          "ignoreConversionErrors": true
+        }
+      },
+      "id": "7cdb4069-a5b7-4122-acca-09d69e22b613",
+      "name": "Clean the price",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1780,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "amount": "={{ Number($env.FETCH_DELAY_SECONDS || 5) }}",
+        "unit": "seconds"
+      },
+      "id": "99683be1-511b-4add-adba-c874a417660d",
+      "name": "Polite pause",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2000,
+        340
+      ],
+      "webhookId": "5437e115-0fe0-47cb-ac78-625d7850869c"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Compares each product's price today with its most recent saved price.\n// Products whose page could not be read are kept with an error status\n// so they still show up in the history.\nconst history = $('Read price history').all().map((i) => i.json).filter((r) => r['Product']);\nconst lastPrice = new Map();\nfor (const row of history.sort((a, b) => String(a['Date']).localeCompare(String(b['Date'])))) {\n  const p = Number(row['Price']);\n  if (Number.isFinite(p) && p > 0) lastPrice.set(row['Product'], p);\n}\n\nconst today = DateTime.now().toISODate();\nreturn $input.all().map(({ json: r }) => {\n  const prev = lastPrice.get(r.product) ?? null;\n  const ok = Number.isFinite(r.price) && r.price > 0;\n  const changePct = ok && prev ? Math.round(((r.price - prev) / prev) * 10000) / 100 : null;\n  return {\n    json: {\n      date: today,\n      product: r.product,\n      url: r.url,\n      price: ok ? r.price : '',\n      previousPrice: prev ?? '',\n      changePct: changePct ?? '',\n      status: ok ? (prev ? 'ok' : 'first price') : 'could not read price',\n    },\n  };\n});"
+      },
+      "id": "48e4ae34-024e-47db-aa11-14cb6a97abf8",
+      "name": "Compare with last price",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Price History"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Date": "={{ $json.date }}",
+            "Product": "={{ $json.product }}",
+            "URL": "={{ $json.url }}",
+            "Price": "={{ $json.price }}",
+            "Previous Price": "={{ $json.previousPrice }}",
+            "Change %": "={{ $json.changePct }}",
+            "Status": "={{ $json.status }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Date",
+              "displayName": "Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Product",
+              "displayName": "Product",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "URL",
+              "displayName": "URL",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Price",
+              "displayName": "Price",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Previous Price",
+              "displayName": "Previous Price",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Change %",
+              "displayName": "Change %",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "8c699a6b-b31e-4831-ab2c-ad039658301e",
+      "name": "Append today's prices",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1340,
+        60
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "cd30127b-8b27-4932-acec-226246352f2f",
+              "leftValue": "={{ $json.changePct === '' ? 0 : Math.abs($json.changePct) }}",
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              },
+              "rightValue": "={{ Number($env.PRICE_CHANGE_ALERT_PERCENT || 5) }}"
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "642300e7-60a1-4b27-a9ec-65905c9c02af",
+      "name": "Change over the limit?",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.4,
+      "position": [
+        1340,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "moves",
+        "options": {}
+      },
+      "id": "51c20814-6e2b-4ba3-aa5c-35386034c22d",
+      "name": "Bundle the alerts",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        1560,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.SLACK_CHANNEL }}"
+        },
+        "text": "=:chart_with_upwards_trend: *Competitor price changes ({{ $json.moves.length }})*\n{{ $json.moves.map(m => (m.changePct > 0 ? '▲ ' : '▼ ') + m.product + ': ' + m.previousPrice + ' → ' + m.price + ' (' + m.changePct + '%)  ' + m.url).join('\\n') }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "85bea9d3-1642-4fe3-a1b0-c16e495bd19c",
+      "name": "Alert price changes in Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        1780,
+        160
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $env.PRICE_ALERT_EMAIL_TO }}",
+        "subject": "=Competitor price changes: {{ $json.moves.length }} product(s)",
+        "emailType": "text",
+        "message": "=These competitor prices moved by at least {{ $env.PRICE_CHANGE_ALERT_PERCENT || 5 }}% since the last check:\n\n{{ $json.moves.map(m => (m.changePct > 0 ? '▲ ' : '▼ ') + m.product + ': ' + m.previousPrice + ' → ' + m.price + ' (' + m.changePct + '%)  ' + m.url).join('\\n') }}\n\nFull history is in the Price History tab.",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "b0a8322f-ce90-4cae-a643-67a498067a66",
+      "name": "Email price alert",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1780,
+        360
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "id": "375640d9-6294-46ce-a37e-fdc5eac9b174",
+      "name": "Every Monday at 08:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        860
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Price History"
+        },
+        "options": {}
+      },
+      "id": "23b1fecc-04a3-4666-ac0f-c9014585c8b5",
+      "name": "Read price history for the week",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        220,
+        860
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Builds first-vs-last price for each product over the last 7 days.\nconst since = DateTime.now().minus({ days: 7 }).toISODate();\nconst byProduct = new Map();\nfor (const { json: r } of $input.all()) {\n  const p = Number(r['Price']);\n  if (!r['Product'] || !Number.isFinite(p) || p <= 0 || String(r['Date']) < since) continue;\n  if (!byProduct.has(r['Product'])) byProduct.set(r['Product'], []);\n  byProduct.get(r['Product']).push({ date: String(r['Date']), price: p });\n}\nconst moves = [...byProduct.entries()].map(([product, rows]) => {\n  rows.sort((a, b) => a.date.localeCompare(b.date));\n  const first = rows[0].price, last = rows[rows.length - 1].price;\n  return { product, first, last, changePct: Math.round(((last - first) / first) * 10000) / 100, days: rows.length };\n});\nreturn [{ json: { since, moves } }];"
+      },
+      "id": "7df95254-d1ba-4bcc-a115-00aa4f3ea29e",
+      "name": "Roll up the week",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        860
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Price moves since {{ $json.since }} (first price, last price, % change, days tracked):\n{{ $json.moves.map(m => m.product + ': ' + m.first + ' → ' + m.last + ' (' + m.changePct + '%, ' + m.days + ' days)').join('\\n') || 'No prices recorded this week.' }}",
+        "messages": {
+          "messageValues": [
+            {
+              "type": "SystemMessagePromptTemplate",
+              "message": "=You write a weekly competitor pricing note for {{ $env.BUSINESS_NAME }}. In under 120 words: the biggest increases, the biggest drops, anything unchanged worth noting, and one suggestion. Use only the numbers given. Plain text."
+            }
+          ]
+        }
+      },
+      "id": "7dbbf644-0fe0-4ee8-ac2d-372003c6ff19",
+      "name": "Write weekly summary with Claude",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        680,
+        860
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "claude-sonnet-5-5",
+          "cachedResultName": "Claude Sonnet 5.5"
+        },
+        "options": {
+          "maxTokensToSample": 400,
+          "temperature": 0.3
+        }
+      },
+      "id": "c054983b-7a8d-47dc-a78b-684e36e6d8b3",
+      "name": "Claude chat model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        680,
+        1060
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.SLACK_CHANNEL }}"
+        },
+        "text": "=:bar_chart: *Weekly competitor pricing*\n{{ $json.text }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "ed38089d-dc7c-4f12-a9c4-b58840d61650",
+      "name": "Post weekly summary to Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        920,
+        860
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Every day at 07:00": {
+      "main": [
+        [
+          {
+            "node": "Read price history",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read price history": {
+      "main": [
+        [
+          {
+            "node": "Read product list",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read product list": {
+      "main": [
+        [
+          {
+            "node": "Only active products",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Only active products": {
+      "main": [
+        [
+          {
+            "node": "One product at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One product at a time": {
+      "main": [
+        [
+          {
+            "node": "Compare with last price",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fetch product page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch product page": {
+      "main": [
+        [
+          {
+            "node": "JSON or web page?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "JSON or web page?": {
+      "main": [
+        [
+          {
+            "node": "Read price from JSON",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read price from HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read price from JSON": {
+      "main": [
+        [
+          {
+            "node": "Clean the price",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read price from HTML": {
+      "main": [
+        [
+          {
+            "node": "Clean the price",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean the price": {
+      "main": [
+        [
+          {
+            "node": "Polite pause",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Polite pause": {
+      "main": [
+        [
+          {
+            "node": "One product at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compare with last price": {
+      "main": [
+        [
+          {
+            "node": "Append today's prices",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Change over the limit?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Change over the limit?": {
+      "main": [
+        [
+          {
+            "node": "Bundle the alerts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bundle the alerts": {
+      "main": [
+        [
+          {
+            "node": "Alert price changes in Slack",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Email price alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every Monday at 08:00": {
+      "main": [
+        [
+          {
+            "node": "Read price history for the week",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read price history for the week": {
+      "main": [
+        [
+          {
+            "node": "Roll up the week",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Roll up the week": {
+      "main": [
+        [
+          {
+            "node": "Write weekly summary with Claude",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write weekly summary with Claude": {
+      "main": [
+        [
+          {
+            "node": "Post weekly summary to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude chat model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Write weekly summary with Claude",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "pfErrorHandler05"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "id": "pfPriceMonitor18"
+}

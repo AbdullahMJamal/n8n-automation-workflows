@@ -1,0 +1,5 @@
+Date,Product,URL,Price,Previous Price,Change %,Status
+2026-12-15,Sonic toothbrush (Competitor A),http://localhost:8000/competitor-a-product.html,89.99,,,first price
+2026-12-15,Whitening strips (Competitor B),http://localhost:8000/competitor-b-product.json,24.50,,,first price
+2026-12-16,Sonic toothbrush (Competitor A),http://localhost:8000/competitor-a-product.html,89.99,89.99,0,ok
+2026-12-16,Whitening strips (Competitor B),http://localhost:8000/competitor-b-product.json,24.50,24.50,0,ok

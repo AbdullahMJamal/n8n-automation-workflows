@@ -1,0 +1,4 @@
+Product,URL,Selector Type,Selector,Active
+Sonic toothbrush (Competitor A),http://localhost:8000/competitor-a-product.html,css,.price,yes
+Whitening strips (Competitor B),http://localhost:8000/competitor-b-product.json,json,offers.price,yes
+Water flosser (Competitor C),http://localhost:8000/competitor-c-product.html,css,span[itemprop=price],no
