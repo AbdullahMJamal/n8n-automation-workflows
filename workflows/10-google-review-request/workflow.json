@@ -1,0 +1,535 @@
+{
+  "name": "10 Google review request",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 10 Google review request\nEvery day, customers with a completed appointment are asked for a Google review by SMS (or email if there is no phone). If they have not clicked the link after 3 days, they get one reminder.\n\nErrors go to **05 Global error handler**.",
+        "height": 460,
+        "width": 360,
+        "color": 4
+      },
+      "id": "0bc02855-3cd3-445a-ad63-3867b85026c0",
+      "name": "Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -420,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. Who to contact today\nReads the **Appointments** tab. A short **Code** node picks first requests and 3-day reminders, skipping anyone who already clicked.",
+        "height": 460,
+        "width": 520,
+        "color": 7
+      },
+      "id": "01f04e28-355e-499d-adb3-22fc98e31f15",
+      "name": "Note 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Send and mark\nThe review link points to this workflow's click tracker, not straight to Google, so clicks can be recorded. SMS goes by Twilio, email by Gmail, then the row is stamped with the send time.",
+        "height": 460,
+        "width": 1080,
+        "color": 7
+      },
+      "id": "8ca58e43-e42a-4748-a3f1-a75d82f59ddc",
+      "name": "Note 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        520,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 3. Click tracker\nWhen a customer taps the link, the row is marked **Review Clicked = yes** and they are redirected to your Google review page. If Sheets is down, they are **still redirected** (continue on fail).",
+        "height": 360,
+        "width": 760,
+        "color": 7
+      },
+      "id": "6dde45ec-f020-4784-a836-76d6fa3d6bd5",
+      "name": "Note 4",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 10
+            }
+          ]
+        }
+      },
+      "id": "1edec9b6-783d-4110-ab9e-0af55f088aa0",
+      "name": "Every day at 10:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Appointments"
+        },
+        "options": {}
+      },
+      "id": "ae9c6914-20a4-44ae-a67e-69a88cf5ef15",
+      "name": "Read appointments",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        220,
+        260
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Reads every row of the Appointments tab and returns only the people to contact today.\n// - \"request\":  appointment completed, no review request sent yet\n// - \"reminder\": request sent 3+ days ago, no reminder yet, and the review link was not clicked\nconst now = DateTime.now();\nconst out = [];\n\nfor (const item of $input.all()) {\n  const row = item.json;\n  const id = String(row['Appointment ID'] ?? '').trim();\n  const status = String(row['Status'] ?? '').trim().toLowerCase();\n  if (!id || status !== 'completed') continue;\n\n  const phone = String(row['Phone'] ?? '').trim();\n  const email = String(row['Email'] ?? '').trim();\n  if (!phone && !email) continue; // nothing to send to\n\n  const sentAt = row['Review Request Sent At'] ? DateTime.fromISO(String(row['Review Request Sent At'])) : null;\n  const reminded = Boolean(String(row['Reminder Sent At'] ?? '').trim());\n  const clicked = String(row['Review Clicked'] ?? '').trim().toLowerCase() === 'yes';\n\n  let action = null;\n  if (!sentAt) action = 'request';\n  else if (sentAt.isValid && !reminded && !clicked && now.diff(sentAt, 'days').days >= 3) action = 'reminder';\n  if (!action) continue;\n\n  out.push({\n    json: {\n      appointmentId: id,\n      action,\n      channel: phone ? 'sms' : 'email',\n      firstName: String(row['Customer Name'] ?? '').trim().split(' ')[0] || 'there',\n      phone,\n      email,\n      requestSentAt: row['Review Request Sent At'] ?? '',\n    },\n  });\n}\n\nreturn out; // an empty list simply ends the run"
+      },
+      "id": "5c8e1ac5-80f3-47d9-a0d5-1a6221d89a28",
+      "name": "Pick requests and reminders",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ac09de7a-da41-412e-af5d-746d29efa862",
+              "name": "reviewLink",
+              "value": "={{ $env.REVIEW_CLICK_BASE_URL }}/review-click?id={{ encodeURIComponent($json.appointmentId) }}",
+              "type": "string"
+            },
+            {
+              "id": "e76312d4-f380-4e7c-a061-f3527f683927",
+              "name": "messageText",
+              "value": "={{ $json.action === 'request' ? 'Hi ' + $json.firstName + ', thanks for visiting ' + $env.BUSINESS_NAME + '! Would you mind leaving us a quick Google review? It really helps: ' : 'Hi ' + $json.firstName + ', a gentle reminder from ' + $env.BUSINESS_NAME + ': if you have a minute, we would love a Google review: ' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "28024db6-e5a7-493c-a108-e9cd09eebb2c",
+      "name": "Build review message",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        660,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "2f12f8d6-7f43-4f3f-a044-4a06da88fcea",
+              "leftValue": "={{ $json.channel }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "sms"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "baecb459-abf8-4e6b-aecc-894d5970fede",
+      "name": "SMS or email?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        880,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "from": "={{ $env.TWILIO_FROM_NUMBER }}",
+        "to": "={{ $json.phone }}",
+        "message": "={{ $json.messageText }}{{ $json.reviewLink }}",
+        "options": {}
+      },
+      "id": "06ac519c-6a37-4e76-aaca-b2c15f01759a",
+      "name": "Send review request SMS",
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        160
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.email }}",
+        "subject": "={{ $json.action === 'request' ? 'How did we do?' : 'A quick reminder: how did we do?' }}",
+        "emailType": "text",
+        "message": "={{ $json.messageText }}{{ $json.reviewLink }}\n\nThank you!\nThe {{ $env.BUSINESS_NAME }} team",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "1f924d07-7281-497c-a904-61b597b365cf",
+      "name": "Send review request email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1120,
+        360
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Appointments"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Appointment ID": "={{ $('Build review message').item.json.appointmentId }}",
+            "Review Request Sent At": "={{ $('Build review message').item.json.action === 'request' ? $now.toISO() : $('Build review message').item.json.requestSentAt }}",
+            "Reminder Sent At": "={{ $('Build review message').item.json.action === 'reminder' ? $now.toISO() : '' }}",
+            "Review Channel": "={{ $('Build review message').item.json.channel }}"
+          },
+          "matchingColumns": [
+            "Appointment ID"
+          ],
+          "schema": [
+            {
+              "id": "Appointment ID",
+              "displayName": "Appointment ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Review Request Sent At",
+              "displayName": "Review Request Sent At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Reminder Sent At",
+              "displayName": "Reminder Sent At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Review Channel",
+              "displayName": "Review Channel",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "cc1f7347-a58c-4d8c-a2a4-84915d13c44d",
+      "name": "Mark request as sent",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1380,
+        260
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "review-click",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "b6e4cc33-0a38-4360-ab2c-dc838bb41a03",
+      "name": "Customer clicked review link",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        700
+      ],
+      "webhookId": "54dd3e5f-e18e-414b-a5b3-cbb059c7340f"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Appointments"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Appointment ID": "={{ $json.query.id ?? '' }}",
+            "Review Clicked": "yes",
+            "Clicked At": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "Appointment ID"
+          ],
+          "schema": [
+            {
+              "id": "Appointment ID",
+              "displayName": "Appointment ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Review Clicked",
+              "displayName": "Review Clicked",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Clicked At",
+              "displayName": "Clicked At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "905e8011-3383-4724-ae14-04aeca0fe900",
+      "name": "Mark review link clicked",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        240,
+        700
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "redirect",
+        "redirectURL": "={{ $env.GOOGLE_REVIEW_URL }}",
+        "options": {}
+      },
+      "id": "d8e892aa-2c38-4e74-a78a-bdd9c29ac360",
+      "name": "Redirect to Google review page",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        480,
+        700
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Every day at 10:00": {
+      "main": [
+        [
+          {
+            "node": "Read appointments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read appointments": {
+      "main": [
+        [
+          {
+            "node": "Pick requests and reminders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick requests and reminders": {
+      "main": [
+        [
+          {
+            "node": "Build review message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build review message": {
+      "main": [
+        [
+          {
+            "node": "SMS or email?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SMS or email?": {
+      "main": [
+        [
+          {
+            "node": "Send review request SMS",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send review request email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send review request SMS": {
+      "main": [
+        [
+          {
+            "node": "Mark request as sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send review request email": {
+      "main": [
+        [
+          {
+            "node": "Mark request as sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Customer clicked review link": {
+      "main": [
+        [
+          {
+            "node": "Mark review link clicked",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark review link clicked": {
+      "main": [
+        [
+          {
+            "node": "Redirect to Google review page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "pfErrorHandler05"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "id": "pfReviewReqst010"
+}

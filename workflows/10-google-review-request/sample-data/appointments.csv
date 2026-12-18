@@ -1,0 +1,6 @@
+Appointment ID,Customer Name,Phone,Email,Appointment Date,Status,Review Request Sent At,Reminder Sent At,Review Channel,Review Clicked,Clicked At
+A-1001,Sam Lee,+15555550100,,2026-12-15,completed,,,,,
+A-1002,Alex Kim,,alex.kim@example.com,2026-12-15,completed,,,,,
+A-1003,Jordan Park,+15555550101,,2026-12-10,completed,2026-12-11T10:00:00.000+00:00,,sms,,
+A-1004,Casey Diaz,+15555550102,,2026-12-10,completed,2026-12-11T10:00:00.000+00:00,,sms,yes,2026-12-11T12:30:00.000+00:00
+A-1005,Robin Ito,+15555550103,,2026-12-18,booked,,,,,
