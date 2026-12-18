@@ -1,0 +1,534 @@
+{
+  "name": "01 Website enquiry instant reply",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 01 Website enquiry instant reply\nA website form posts here. Valid enquiries get a personal AI-written reply by email, are logged in Google Sheets, and the team is told in Slack.\n\nErrors go to **05 Global error handler**.",
+        "height": 380,
+        "width": 360,
+        "color": 4
+      },
+      "id": "c7c5c744-1721-487d-a5ad-a43ea3e81c4a",
+      "name": "Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -420,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. Receive and check\nThe form sends JSON with `name`, `email`, `message` (and optional `phone`, `page`). If a field is missing or the email looks wrong, the form gets a **400** back and nothing else runs.",
+        "height": 520,
+        "width": 500,
+        "color": 7
+      },
+      "id": "1f004078-4791-4dd6-a149-3449b6d01979",
+      "name": "Note 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Draft the reply\nClaude writes a short, friendly reply using the visitor's own words. It is told never to promise prices or times.",
+        "height": 520,
+        "width": 480,
+        "color": 7
+      },
+      "id": "740e03c1-442f-411e-a4e5-ff14547442f9",
+      "name": "Note 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        500,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 3. Send, log, alert, confirm\nGmail sends the reply, the enquiry is added to the **Enquiries** tab, Slack gets a one-line alert, and the form gets a **200** back. Every API step retries 3 times.",
+        "height": 520,
+        "width": 980,
+        "color": 7
+      },
+      "id": "ab13f2b5-9477-40b2-a066-666ef5aa27dc",
+      "name": "Note 4",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1020,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "website-enquiry",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "a3352fbc-3a56-45d6-a70e-ab214737b3aa",
+      "name": "Receive website enquiry",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "198e7632-179c-4ad5-a443-7a6a5a21649e"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "253bc44b-6334-41b1-a2cd-3e0d12da4581",
+              "leftValue": "={{ ($json.body.name ?? '').trim() }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "0f27f8b4-f0c7-4a02-a714-fce5c87992ff",
+              "leftValue": "={{ ($json.body.email ?? '').trim() }}",
+              "operator": {
+                "type": "string",
+                "operation": "regex"
+              },
+              "rightValue": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+            },
+            {
+              "id": "fc97479f-8313-456b-a84a-4b7c6562a225",
+              "leftValue": "={{ ($json.body.message ?? '').trim() }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {
+          "looseTypeValidation": true
+        }
+      },
+      "id": "aa396e1e-a5e5-4894-a2fa-6423f17223c0",
+      "name": "Required fields present?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: false, error: 'Please include your name, a valid email address and a message.' } }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "ed6a06f6-a7fb-4792-a978-bcc659abef5d",
+      "name": "Reply 400 - missing fields",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        240,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ee5feb2b-1a72-467d-a2cb-b1d1eee0dedf",
+              "name": "name",
+              "value": "={{ $json.body.name.trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "8c4f01b0-865b-40eb-a4b8-06c98e664702",
+              "name": "email",
+              "value": "={{ $json.body.email.trim().toLowerCase() }}",
+              "type": "string"
+            },
+            {
+              "id": "a969c965-8972-4551-acac-f3df9e034357",
+              "name": "phone",
+              "value": "={{ ($json.body.phone ?? '').trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "b8751479-b89f-4ebc-a470-609aa2b537ad",
+              "name": "message",
+              "value": "={{ $json.body.message.trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "d462488f-c8ad-431f-aabf-49f99fbc9199",
+              "name": "page",
+              "value": "={{ $json.body.page ?? 'website form' }}",
+              "type": "string"
+            },
+            {
+              "id": "d8f0aa0a-bc96-47e1-abfe-d6c84e1b07fd",
+              "name": "receivedAt",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "8afcf061-dccc-4be3-ac62-68a5aabcec9b",
+      "name": "Clean enquiry fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        560,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Write a reply to this website enquiry.\n\nName: {{ $json.name }}\nMessage: {{ $json.message }}\nPage they were on: {{ $json.page }}",
+        "messages": {
+          "messageValues": [
+            {
+              "type": "SystemMessagePromptTemplate",
+              "message": "=You are the friendly front desk at {{ $env.BUSINESS_NAME }}. Write a short email reply (under 120 words) to a website enquiry. Use the person's first name, refer to what they actually asked, and suggest one clear next step (for example, replying with a good time to call). Never promise prices, availability or results. Plain text only, no subject line, sign off as \"The {{ $env.BUSINESS_NAME }} team\"."
+            }
+          ]
+        }
+      },
+      "id": "c5555427-da72-4d73-a5f3-caeac82b98f1",
+      "name": "Draft reply with Claude",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        780,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "claude-sonnet-5-5",
+          "cachedResultName": "Claude Sonnet 5.5"
+        },
+        "options": {
+          "maxTokensToSample": 600,
+          "temperature": 0.4
+        }
+      },
+      "id": "1e68ac84-82fb-4a40-a10b-b5dd15763844",
+      "name": "Claude chat model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        780,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Clean enquiry fields').item.json.email }}",
+        "subject": "=Thanks for getting in touch, {{ $('Clean enquiry fields').item.json.name.split(' ')[0] }}",
+        "emailType": "text",
+        "message": "={{ $json.text }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "={{ $env.BUSINESS_NAME }}"
+        }
+      },
+      "id": "7549a40f-6bed-4293-aa1b-e4d44d095722",
+      "name": "Send reply email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1060,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Enquiries"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Received At": "={{ $('Clean enquiry fields').item.json.receivedAt }}",
+            "Name": "={{ $('Clean enquiry fields').item.json.name }}",
+            "Email": "={{ $('Clean enquiry fields').item.json.email }}",
+            "Phone": "={{ $('Clean enquiry fields').item.json.phone }}",
+            "Message": "={{ $('Clean enquiry fields').item.json.message }}",
+            "AI Reply": "={{ $('Draft reply with Claude').item.json.text }}",
+            "Status": "replied"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Received At",
+              "displayName": "Received At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Phone",
+              "displayName": "Phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Message",
+              "displayName": "Message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "AI Reply",
+              "displayName": "AI Reply",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "6ee756a3-f248-4ec3-ae35-336ba345870d",
+      "name": "Log enquiry in Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1280,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.SLACK_CHANNEL }}"
+        },
+        "text": "=:envelope_with_arrow: New website enquiry from *{{ $('Clean enquiry fields').item.json.name }}* ({{ $('Clean enquiry fields').item.json.email }})\n>{{ $('Clean enquiry fields').item.json.message }}\nAn AI reply has been sent and the enquiry is logged in Sheets.",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "4589fd4e-e985-44b6-af88-fa687cd48c24",
+      "name": "Alert team in Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        1500,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true, message: 'Thanks! We have emailed you a reply.' } }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "6c6ee96a-bd0e-428c-a8fb-493f1cef08af",
+      "name": "Reply 200 - enquiry received",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1720,
+        300
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Receive website enquiry": {
+      "main": [
+        [
+          {
+            "node": "Required fields present?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Required fields present?": {
+      "main": [
+        [
+          {
+            "node": "Clean enquiry fields",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply 400 - missing fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean enquiry fields": {
+      "main": [
+        [
+          {
+            "node": "Draft reply with Claude",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft reply with Claude": {
+      "main": [
+        [
+          {
+            "node": "Send reply email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send reply email": {
+      "main": [
+        [
+          {
+            "node": "Log enquiry in Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log enquiry in Google Sheets": {
+      "main": [
+        [
+          {
+            "node": "Alert team in Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert team in Slack": {
+      "main": [
+        [
+          {
+            "node": "Reply 200 - enquiry received",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude chat model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Draft reply with Claude",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "pfErrorHandler05"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "id": "pfEnquiryReply01"
+}
