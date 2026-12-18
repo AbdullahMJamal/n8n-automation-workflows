@@ -1,0 +1,279 @@
+{
+  "name": "11 Daily KPI report",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 11 Daily KPI report\nEvery morning at 8:00, yesterday's leads, bookings and revenue are read from Google Sheets, Claude writes a 5-line summary, and it goes out by email and Slack.\n\nErrors go to **05 Global error handler**.",
+        "height": 420,
+        "width": 360,
+        "color": 4
+      },
+      "id": "efa06b78-838e-413e-a246-104d0e9f4403",
+      "name": "Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -420,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. Get the numbers\nReads the **Daily KPIs** tab. A short **Code** node finds yesterday's row and the 7-day average before it. If yesterday is missing, it stops with a clear error so you hear about it.",
+        "height": 420,
+        "width": 720,
+        "color": 7
+      },
+      "id": "0dfd6d5d-bde7-443a-afae-2c35b73b7e30",
+      "name": "Note 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Summarise and send\nClaude writes exactly 5 short lines using only the numbers given. The same text is emailed and posted to Slack; both retry 3 times.",
+        "height": 600,
+        "width": 760,
+        "color": 7
+      },
+      "id": "8397d962-9b9a-4b81-a6cd-2dff0436f20f",
+      "name": "Note 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        720,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "id": "4eeefb0b-e1eb-4895-a20a-4bf640096bc4",
+      "name": "Every day at 08:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Daily KPIs"
+        },
+        "options": {}
+      },
+      "id": "3910f7df-6017-443e-a99a-b23637be3afb",
+      "name": "Read Daily KPIs sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        240,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Finds yesterday's row in the Daily KPIs tab and compares it with the average\n// of the 7 days before. Dates in the \"Date\" column must be YYYY-MM-DD.\nconst toNumber = (v) => Number(String(v ?? '').replace(/[^0-9.-]/g, '')) || 0;\nconst rows = $input.all().map((i) => i.json);\nconst dateOf = (row) => String(row['Date'] ?? '').slice(0, 10);\n\nconst yesterday = DateTime.now().minus({ days: 1 }).toISODate();\nconst row = rows.find((r) => dateOf(r) === yesterday);\nif (!row) {\n  // Throwing sends the error to the 05 Global error handler.\n  throw new Error(`No row for ${yesterday} in the Daily KPIs tab`);\n}\n\nconst weekBefore = rows.filter((r) => {\n  const d = dateOf(r);\n  return d >= DateTime.now().minus({ days: 8 }).toISODate() && d < yesterday;\n});\nconst avg = (key) => weekBefore.length\n  ? Math.round((weekBefore.reduce((s, r) => s + toNumber(r[key]), 0) / weekBefore.length) * 100) / 100\n  : null;\n\nreturn [{\n  json: {\n    date: yesterday,\n    leads: toNumber(row['Leads']),\n    bookings: toNumber(row['Bookings']),\n    revenue: toNumber(row['Revenue']),\n    avgLeads7d: avg('Leads'),\n    avgBookings7d: avg('Bookings'),\n    avgRevenue7d: avg('Revenue'),\n    daysInAverage: weekBefore.length,\n  },\n}];"
+      },
+      "id": "eb2585d7-e477-4434-a0d2-a7453d091f23",
+      "name": "Pick numbers for yesterday",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Date: {{ $json.date }}\nLeads: {{ $json.leads }} (7-day average before: {{ $json.avgLeads7d ?? \"n/a\" }})\nBookings: {{ $json.bookings }} (7-day average before: {{ $json.avgBookings7d ?? \"n/a\" }})\nRevenue: {{ $json.revenue }} (7-day average before: {{ $json.avgRevenue7d ?? \"n/a\" }})\nDays in the average: {{ $json.daysInAverage }}",
+        "messages": {
+          "messageValues": [
+            {
+              "type": "SystemMessagePromptTemplate",
+              "message": "=You write the daily KPI update for {{ $env.BUSINESS_NAME }}. Write exactly 5 short lines, plain text, no headings or bullet symbols:\n1. Leads yesterday vs the 7-day average\n2. Bookings yesterday vs the 7-day average\n3. Revenue yesterday vs the 7-day average\n4. The single most notable change\n5. One practical suggestion for today\nUse only the numbers provided. Do not invent causes. If an average is n/a, say there is not enough history yet."
+            }
+          ]
+        }
+      },
+      "id": "08785e3d-6301-4ee7-a825-c0b0c88ca7b9",
+      "name": "Write 5-line summary with Claude",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        820,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "claude-sonnet-5-5",
+          "cachedResultName": "Claude Sonnet 5.5"
+        },
+        "options": {
+          "maxTokensToSample": 400,
+          "temperature": 0.3
+        }
+      },
+      "id": "00c24ac6-5cce-4585-a86f-7d02ee185b59",
+      "name": "Claude chat model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        820,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $env.REPORT_EMAIL_TO }}",
+        "subject": "=Daily KPIs for {{ $('Pick numbers for yesterday').item.json.date }}",
+        "emailType": "text",
+        "message": "={{ $json.text }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "2ebe20f8-3071-483c-a8ab-1e01b07e94fe",
+      "name": "Email the daily report",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1160,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.SLACK_CHANNEL }}"
+        },
+        "text": "=:bar_chart: *Daily KPIs for {{ $('Pick numbers for yesterday').item.json.date }}*\n{{ $json.text }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "8ce40446-8be8-4cc5-abc6-cea1f8329c49",
+      "name": "Post report to Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        1160,
+        420
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Every day at 08:00": {
+      "main": [
+        [
+          {
+            "node": "Read Daily KPIs sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Daily KPIs sheet": {
+      "main": [
+        [
+          {
+            "node": "Pick numbers for yesterday",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick numbers for yesterday": {
+      "main": [
+        [
+          {
+            "node": "Write 5-line summary with Claude",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write 5-line summary with Claude": {
+      "main": [
+        [
+          {
+            "node": "Email the daily report",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Post report to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude chat model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Write 5-line summary with Claude",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "pfErrorHandler05"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "id": "pfDailyKpiRep011"
+}
