@@ -5,7 +5,7 @@ Backs up every n8n workflow to GitHub every night, with history.
 *Add canvas screenshot: save it as `workflow.png` in this folder.*
 
 ## Status
-Built and used
+Ready to import
 
 ## What it does
 1. Every night at 02:00, n8n lists all workflows through its own API and fetches each one in full.

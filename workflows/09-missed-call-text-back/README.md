@@ -5,7 +5,7 @@ Texts back every missed caller within seconds.
 *Add canvas screenshot: save it as `workflow.png` in this folder.*
 
 ## Status
-Built and used
+Ready to import
 
 ## What it does
 1. A call to your Twilio number is not answered (no answer, busy, failed or cancelled).

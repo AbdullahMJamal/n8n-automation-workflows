@@ -5,7 +5,7 @@ Turns one video or recording into four ready-to-edit pieces of content.
 *Add canvas screenshot: save it as `workflow.png` in this folder.*
 
 ## Status
-Built and used
+Ready to import
 
 > **Built-in nodes vs HTTP Request.** YouTube transcripts use the official **YouTube Data API** (`captions.list` and `captions.download`) via **HTTP Request**, because n8n's YouTube node cannot download captions. YouTube only allows the channel that owns a video to download its captions, so this works for videos on your own (or your client's) channel. For other people's videos, swap in a transcript service you are allowed to use.
 

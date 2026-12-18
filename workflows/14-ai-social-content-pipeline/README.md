@@ -5,7 +5,7 @@ Turns your content calendar into ready-to-approve posts and publishes them after
 *Add canvas screenshot: save it as `workflow.png` in this folder.*
 
 ## Status
-Built and used
+Ready to import
 
 > **Built-in nodes vs HTTP Request.** n8n has no Instagram node, so posting uses the **Instagram Graph API** (Meta's content publishing API) via **HTTP Request**. Images are made with the **OpenAI Images API** via **HTTP Request** because n8n's OpenAI node only returns PNG, and Instagram only accepts JPEG. LinkedIn, Google Drive, Sheets and Slack use built-in nodes.
 >

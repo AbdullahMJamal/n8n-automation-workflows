@@ -5,7 +5,7 @@ Replies to every lettings enquiry within a minute, logs it and alerts the team t
 *Add canvas screenshot: save it as `workflow.png` in this folder.*
 
 ## Status
-Built and used
+Ready to import
 
 ## What it does
 1. Watches Gmail for website enquiries (emails with the `website-enquiries` label).

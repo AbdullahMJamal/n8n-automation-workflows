@@ -5,7 +5,7 @@ Tells you the moment any automation fails, with a link to fix it.
 *Add canvas screenshot: save it as `workflow.png` in this folder.*
 
 ## Status
-Built and used
+Ready to import
 
 ## What it does
 1. Another workflow fails (after its own retries).

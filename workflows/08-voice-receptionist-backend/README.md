@@ -5,7 +5,7 @@ Lets an AI voice receptionist check the diary, book, text and log calls.
 *Add canvas screenshot: save it as `workflow.png` in this folder.*
 
 ## Status
-Built and used
+Ready to import
 
 ## What it does
 1. During a call, the voice assistant decides to use a tool (for example "check availability").

@@ -5,7 +5,7 @@ Answers questions from your own documents, with sources.
 *Add canvas screenshot: save it as `workflow.png` in this folder.*
 
 ## Status
-Built and used
+Ready to import
 
 ## What it does
 1. Someone asks a question in the chat window (or your website sends it to the chat URL).

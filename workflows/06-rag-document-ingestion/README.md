@@ -5,7 +5,7 @@ Makes every document you drop into Drive searchable by AI.
 *Add canvas screenshot: save it as `workflow.png` in this folder.*
 
 ## Status
-Built and used
+Ready to import
 
 ## What it does
 1. You add a file to a Google Drive folder.

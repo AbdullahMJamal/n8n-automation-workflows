@@ -5,7 +5,7 @@ Builds a clean, de-duplicated lead list from a public directory every week.
 *Add canvas screenshot: save it as `workflow.png` in this folder.*
 
 ## Status
-Built and used
+Ready to import
 
 > **Public data only.** Only scrape pages that are publicly available without logging in. Read and respect each site's terms of service and `robots.txt`, keep the request rate low (this runs once a week), and follow the data-protection rules that apply to you (for example GDPR) before contacting anyone on the list.
 

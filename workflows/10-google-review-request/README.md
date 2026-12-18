@@ -5,7 +5,7 @@ Asks every happy customer for a Google review, with one polite reminder.
 *Add canvas screenshot: save it as `workflow.png` in this folder.*
 
 ## Status
-Built and used
+Ready to import
 
 ## What it does
 1. Every morning at 10:00, n8n reads your appointments from Google Sheets.

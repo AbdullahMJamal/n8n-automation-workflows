@@ -5,7 +5,7 @@ Enriches and scores every new GoHighLevel lead and updates the CRM automatically
 *Add canvas screenshot: save it as `workflow.png` in this folder.*
 
 ## Status
-Built and used
+Ready to import
 
 > **Built-in nodes vs HTTP Request.** All GoHighLevel calls use the documented **GoHighLevel API v2** (`https://services.leadconnectorhq.com`, header `Version: 2021-07-28`) via **HTTP Request**: update contact, add tags, search opportunities, create and update opportunities. n8n's HighLevel node cannot set custom fields by ID or search opportunities by contact.
 

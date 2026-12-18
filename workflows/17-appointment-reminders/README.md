@@ -5,7 +5,7 @@ Reminds every customer before their appointment and lets them confirm by text.
 *Add canvas screenshot: save it as `workflow.png` in this folder.*
 
 ## Status
-Built and used
+Ready to import
 
 ## What it does
 1. Every hour, n8n reads the next 25 hours of appointments from Google Calendar.

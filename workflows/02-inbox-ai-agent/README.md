@@ -5,7 +5,7 @@ Sorts every new email and has a reply draft waiting for you.
 *Add canvas screenshot: save it as `workflow.png` in this folder.*
 
 ## Status
-Built and used
+Ready to import
 
 ## What it does
 1. Every minute, n8n checks Gmail for new unread emails that you did not send.

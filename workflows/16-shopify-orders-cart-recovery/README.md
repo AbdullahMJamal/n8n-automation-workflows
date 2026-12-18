@@ -5,7 +5,7 @@ Logs every order, flags big ones and VIPs, and wins back abandoned carts.
 *Add canvas screenshot: save it as `workflow.png` in this folder.*
 
 ## Status
-Built and used
+Ready to import
 
 > **Built-in nodes vs HTTP Request.** Orders arrive through the built-in **Shopify Trigger**. Customer spend, VIP tags, abandoned checkouts and order look-ups use the **Shopify GraphQL Admin API** via **HTTP Request**, because n8n's Shopify node has no abandoned-checkout or tagging actions.
 >

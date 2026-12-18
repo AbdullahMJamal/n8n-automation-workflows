@@ -5,7 +5,7 @@ Replies to every website enquiry in under a minute.
 *Add canvas screenshot: save it as `workflow.png` in this folder.*
 
 ## Status
-Built and used
+Ready to import
 
 ## What it does
 1. Your website form sends the enquiry to n8n.

@@ -5,7 +5,7 @@ Answers WhatsApp questions from your FAQ and hands tricky ones to a person.
 *Add canvas screenshot: save it as `workflow.png` in this folder.*
 
 ## Status
-Built and used
+Ready to import
 
 > **WhatsApp 24-hour rule.** WhatsApp only lets a business send free-form messages within 24 hours of the customer's last message. This workflow always replies inside that window. If a team member replies later than 24 hours after the customer's last message, they must use a message template approved by Meta.
 
